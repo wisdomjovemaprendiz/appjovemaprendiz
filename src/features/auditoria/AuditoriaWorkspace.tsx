@@ -1,170 +1,239 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import type { ReactNode } from "react";
 import { Modal } from "@/components/ui/Modal";
-import { EmptyTable, MetricCard, StatusPill, TableShell } from "@/components/ui/WorkspaceUi";
-import type { AuditoriaItem, AuditoriaStats } from "@/data/rh/auditoria.data";
+import type {
+  AuditoriaItem,
+  AuditoriaStats,
+} from "@/data/rh/auditoria.data";
 import {
   Activity,
-  Building2,
   Clock3,
-  FileText,
-  HelpCircle,
-  Search,
-  ShieldCheck,
   UserRound,
   WalletCards,
+  ShieldCheck,
+  Search,
+  ChevronRight,
+  ChevronLeft,
+  FileText,
+  Building2,
+  HelpCircle,
+  X,
 } from "lucide-react";
 
-type AuditoriaTab = "todas" | "hoje" | "cadastros" | "financeiro" | "documentos" | "criticas";
+const PAGE_SIZE = 20;
 
-function formatDateTime(date: string | null) {
-  if (!date) return "Não informado";
+function normalize(value: string) {
+  return value
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase();
+}
 
-  return new Intl.DateTimeFormat("pt-BR", {
-    dateStyle: "short",
-    timeStyle: "short",
-  }).format(new Date(date));
+function actionLabel(action: string) {
+  const labels: Record<string, string> = {
+    criou_usuario_sistema: "Cadastrou usuário",
+    atualizou_usuario_sistema: "Atualizou usuário",
+    criou_empresa: "Cadastrou empresa",
+    atualizou_empresa: "Atualizou empresa",
+    inativou_empresa: "Inativou empresa",
+    criou_estagiario: "Cadastrou estagiário",
+    atualizou_estagiario: "Atualizou estagiário",
+    inativou_estagiario: "Inativou estagiário",
+    criou_contrato: "Criou contrato",
+    alterou_status_contrato: "Alterou situação do contrato",
+    atualizou_landing_page: "Atualizou página inicial",
+    enviou_imagem_landing: "Enviou imagem da página inicial",
+    baixou_pagamento: "Registrou pagamento",
+    gerou_pdf: "Gerou documento PDF",
+  };
+
+  const value = action.replace(/_/g, " ");
+  return labels[action] ||
+    value.charAt(0).toUpperCase() + value.slice(1);
 }
 
 function areaLabel(item: AuditoriaItem) {
-  const area = `${item.entity_type || ""} ${item.tabela || ""}`.toLowerCase();
+  const area = `${item.entity_type || ""} ${item.tabela || ""}`;
 
-  if (area.includes("empresa") || area.includes("compan")) return "Empresas";
-  if (area.includes("estagi") || area.includes("student")) return "Estagiários";
-  if (area.includes("contrat") || area.includes("internship")) return "Contratos";
-  if (area.includes("finance") || area.includes("payment") || area.includes("charge")) return "Financeiro";
-  if (area.includes("document")) return "Documentos";
-  if (area.includes("match")) return "Match";
-  if (area.includes("pendencia") || area.includes("reminder")) return "Pendências";
+  if (/empresa|compan/i.test(area)) return "Empresas";
+  if (/estagi|student/i.test(area)) return "Estagiários";
+  if (/contrat|internship/i.test(area)) return "Contratos";
+  if (/finance|payment|charge|carne/i.test(area)) return "Financeiro";
+  if (/document/i.test(area)) return "Documentos";
+  if (/usuario|profile|user/i.test(area)) return "Usuários";
+  if (/landing/i.test(area)) return "Página inicial";
+  if (/config|setting/i.test(area)) return "Configurações";
+  if (/match/i.test(area)) return "Match";
+  if (/pendencia|reminder/i.test(area)) return "Pendências";
 
-  return item.entity_type || item.tabela || "Sistema";
+  return "Sistema";
 }
 
-function isToday(dateString: string | null) {
-  if (!dateString) return false;
-
-  const date = new Date(dateString);
-  const today = new Date();
-
-  return (
-    date.getFullYear() === today.getFullYear() &&
-    date.getMonth() === today.getMonth() &&
-    date.getDate() === today.getDate()
-  );
-}
-
-function isCriticalAction(action: string) {
-  const normalized = action.toLowerCase();
-
-  return (
-    normalized.includes("inativ") ||
-    normalized.includes("cancel") ||
-    normalized.includes("baix") ||
-    normalized.includes("arquiv") ||
-    normalized.includes("pdf") ||
-    normalized.includes("status") ||
-    normalized.includes("financeir")
-  );
-}
-
-function shortJson(value: unknown) {
+function formatDate(value: string | null) {
   if (!value) return "Não informado";
 
-  try {
-    const text = JSON.stringify(value);
-    return text.length > 90 ? `${text.slice(0, 90)}...` : text;
-  } catch {
-    return "Conteúdo não exibível";
-  }
+  const date = new Date(value);
+
+  if (!Number.isFinite(date.getTime())) return "Não informado";
+
+  return date.toLocaleString("pt-BR", {
+    dateStyle: "short",
+    timeStyle: "short",
+    timeZone: "America/Bahia",
+  });
 }
 
-function AuditoriaTable({
-  logs,
-  onDetails,
-}: {
-  logs: AuditoriaItem[];
-  onDetails: (item: AuditoriaItem) => void;
-}) {
-  if (logs.length === 0) {
-    return (
-      <EmptyTable
-        title="Nenhum registro encontrado."
-        description="As ações do sistema serão exibidas nesta tela."
-      />
-    );
+function isToday(value: string | null) {
+  if (!value) return false;
+
+  const options = { timeZone: "America/Bahia" };
+
+  return new Date(value).toLocaleDateString("pt-BR", options) ===
+    new Date().toLocaleDateString("pt-BR", options);
+}
+
+function isCritical(action: string) {
+  return /inativ|cancel|baix|arquiv|pdf|status|exclu/i.test(action);
+}
+
+function fieldLabel(key: string) {
+  const labels: Record<string, string> = {
+    nome: "Nome",
+    nome_completo: "Nome completo",
+    full_name: "Nome completo",
+    nome_fantasia: "Nome fantasia",
+    razao_social: "Razão social",
+    email: "E-mail",
+    telefone: "Telefone",
+    phone: "Telefone",
+    cpf: "CPF",
+    cnpj: "CNPJ",
+    rg: "RG",
+    endereco: "Endereço",
+    serie: "Série escolar",
+    turno: "Turno escolar",
+    escola: "Escola",
+    status: "Situação",
+    company_id: "Identificador da empresa",
+    student_id: "Identificador do estagiário",
+    role: "Perfil de acesso",
+    valor_bolsa: "Valor da bolsa",
+    observacoes: "Observações",
+    motivo: "Motivo",
+    data_nascimento: "Data de nascimento",
+    created_at: "Data de criação",
+    updated_at: "Data de atualização",
+    criado_em: "Data de criação",
+    atualizado_em: "Data de atualização",
+  };
+
+  const value = key.replace(/_/g, " ");
+  return labels[key] ||
+    value.charAt(0).toUpperCase() + value.slice(1);
+}
+
+function safeField(key: string) {
+  return !/password|senha|secret|token|api_key|service_role/i.test(key);
+}
+
+function toRecord(value: unknown): Record<string, unknown> {
+  if (
+    value !== null &&
+    typeof value === "object" &&
+    !Array.isArray(value)
+  ) {
+    return value as Record<string, unknown>;
   }
 
-  return (
-    <div className="overflow-x-auto">
-      <table className="min-w-[1150px] w-full border-separate border-spacing-y-2">
-        <thead>
-          <tr className="text-left text-xs font-black uppercase tracking-wide text-slate-500">
-            <th className="px-4 py-2">Ação</th>
-            <th className="px-4 py-2">Área</th>
-            <th className="px-4 py-2">Motivo</th>
-            <th className="px-4 py-2">Valor anterior</th>
-            <th className="px-4 py-2">Valor novo</th>
-            <th className="px-4 py-2">Data</th>
-            <th className="px-4 py-2 text-right">Ações</th>
-          </tr>
-        </thead>
+  if (value === null || value === undefined) return {};
 
-        <tbody>
-          {logs.map((item) => (
-            <tr key={item.id} className="bg-slate-50">
-              <td className="rounded-l-2xl px-4 py-4">
-                <p className="font-black text-blue-950">{item.acao}</p>
-                <p className="text-xs font-semibold text-slate-500">
-                  {item.tabela || "Tabela não informada"}
-                </p>
-              </td>
+  return { valor: value };
+}
 
-              <td className="px-4 py-4">
-                <StatusPill tone={isCriticalAction(item.acao) ? "warning" : "info"}>
-                  {areaLabel(item)}
-                </StatusPill>
-              </td>
+function comparable(value: unknown): string {
+  if (Array.isArray(value)) {
+    return "[" + value.map(comparable).join(",") + "]";
+  }
 
-              <td className="px-4 py-4">
-                <p className="max-w-[240px] truncate text-sm font-semibold text-slate-600">
-                  {item.motivo || "Sem motivo registrado"}
-                </p>
-              </td>
+  if (value !== null && typeof value === "object") {
+    return "{" +
+      Object.entries(value as Record<string, unknown>)
+        .sort(([a], [b]) => a.localeCompare(b))
+        .map(([key, val]) => JSON.stringify(key) + ":" + comparable(val))
+        .join(",") +
+      "}";
+  }
 
-              <td className="px-4 py-4">
-                <p className="max-w-[180px] truncate text-xs font-semibold text-slate-500">
-                  {shortJson(item.valor_anterior)}
-                </p>
-              </td>
+  return JSON.stringify(value) ?? "undefined";
+}
 
-              <td className="px-4 py-4">
-                <p className="max-w-[180px] truncate text-xs font-semibold text-slate-500">
-                  {shortJson(item.valor_novo)}
-                </p>
-              </td>
+function displayValue(value: unknown): string {
+  if (value === null || value === undefined || value === "") {
+    return "Não informado";
+  }
 
-              <td className="px-4 py-4 font-bold text-slate-700">
-                {formatDateTime(item.created_at)}
-              </td>
+  if (typeof value === "boolean") {
+    return value ? "Sim" : "Não";
+  }
 
-              <td className="rounded-r-2xl px-4 py-4 text-right">
-                <button
-                  type="button"
-                  onClick={() => onDetails(item)}
-                  className="inline-flex items-center gap-2 rounded-xl bg-blue-700 px-3 py-2 text-xs font-black text-white hover:bg-blue-800"
-                >
-                  <FileText className="h-4 w-4" />
-                  Detalhes
-                </button>
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  );
+  if (Array.isArray(value)) {
+    return value.length
+      ? value.map(displayValue).join("\n")
+      : "Nenhum item";
+  }
+
+  if (typeof value === "object") {
+    return Object.entries(value as Record<string, unknown>)
+      .filter(([key]) => safeField(key))
+      .map(([key, val]) => `${fieldLabel(key)}: ${displayValue(val)}`)
+      .join("\n") || "Sem informações exibíveis";
+  }
+
+  const labels: Record<string, string> = {
+    ativo: "Ativo",
+    inativo: "Inativo",
+    bloqueado: "Bloqueado",
+    rh_master: "Administrador RH",
+    rh_operador: "Operador RH",
+    rascunho: "Rascunho",
+    enviado: "Enviado",
+    cancelado: "Cancelado",
+    pago: "Pago",
+    pendente: "Pendente",
+  };
+
+  const text = String(value);
+
+  if (/^\d{4}-\d{2}-\d{2}$/.test(text)) {
+    return text.split("-").reverse().join("/");
+  }
+
+  if (/^\d{4}-\d{2}-\d{2}T/.test(text)) {
+    return formatDate(text);
+  }
+
+  return labels[text] || text;
+}
+
+function getChanges(item: AuditoriaItem) {
+  const before = toRecord(item.valor_anterior);
+  const after = toRecord(item.valor_novo);
+
+  const keys = item.valor_novo === null
+    ? Object.keys(before)
+    : Object.keys(after);
+
+  return keys
+    .filter(safeField)
+    .filter((key) => !/^(id|updated_at|atualizado_em|created_at|criado_em)$/.test(key))
+    .filter((key) => comparable(before[key]) !== comparable(after[key]))
+    .map((key) => ({
+      key,
+      label: fieldLabel(key),
+      before: before[key],
+      after: after[key],
+    }));
 }
 
 export function AuditoriaWorkspace({
@@ -174,230 +243,456 @@ export function AuditoriaWorkspace({
   logs: AuditoriaItem[];
   stats: AuditoriaStats;
 }) {
-  const [tab, setTab] = useState<AuditoriaTab>("todas");
   const [search, setSearch] = useState("");
-  const [ajudaOpen, setAjudaOpen] = useState(false);
+  const [tab, setTab] = useState("Todas");
+  const [userFilter, setUserFilter] = useState("");
+  const [page, setPage] = useState(1);
   const [selected, setSelected] = useState<AuditoriaItem | null>(null);
+  const [helpOpen, setHelpOpen] = useState(false);
 
-  const baseList = useMemo(() => {
-    if (tab === "hoje") return logs.filter((item) => isToday(item.created_at));
+  const users = useMemo(() => {
+    const map = new Map<string, string>();
 
-    if (tab === "cadastros") {
-      return logs.filter((item) => {
-        const area = areaLabel(item).toLowerCase();
-        return area.includes("empresa") || area.includes("estagi");
-      });
+    for (const item of logs) {
+      const key =
+        item.usuario_id ||
+        item.usuario_email ||
+        item.usuario_nome ||
+        "__unknown";
+
+      map.set(key, item.usuario_nome || "Usuário não registrado");
     }
 
-    if (tab === "financeiro") {
-      return logs.filter((item) => areaLabel(item).toLowerCase().includes("financeiro"));
-    }
-
-    if (tab === "documentos") {
-      return logs.filter((item) => areaLabel(item).toLowerCase().includes("document"));
-    }
-
-    if (tab === "criticas") {
-      return logs.filter((item) => isCriticalAction(item.acao));
-    }
-
-    return logs;
-  }, [tab, logs]);
+    return Array.from(map.entries()).sort((a, b) =>
+      a[1].localeCompare(b[1], "pt-BR")
+    );
+  }, [logs]);
 
   const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase();
+    const query = normalize(search.trim());
 
-    if (!q) return baseList;
+    return logs.filter((item) => {
+      const area = areaLabel(item);
 
-    return baseList.filter((item) =>
-      [
+      if (tab === "Hoje" && !isToday(item.created_at)) return false;
+
+      if (
+        tab === "Cadastros" &&
+        !["Empresas", "Estagiários"].includes(area)
+      ) return false;
+
+      if (tab === "Financeiro" && area !== "Financeiro") return false;
+      if (tab === "Documentos" && area !== "Documentos") return false;
+      if (tab === "Críticas" && !isCritical(item.acao)) return false;
+
+      const actorKey =
+        item.usuario_id ||
+        item.usuario_email ||
+        item.usuario_nome ||
+        "__unknown";
+
+      if (userFilter && actorKey !== userFilter) return false;
+
+      const text = normalize([
+        actionLabel(item.acao),
         item.acao,
-        item.tabela,
-        item.entity_type,
-        item.entity_id,
+        area,
         item.usuario_nome,
+        item.usuario_email,
         item.motivo,
-        areaLabel(item),
-      ]
-        .filter(Boolean)
-        .join(" ")
-        .toLowerCase()
-        .includes(q)
-    );
-  }, [baseList, search]);
+        item.entity_id,
+        formatDate(item.created_at),
+      ].filter(Boolean).join(" "));
 
-  const tabs: Array<{ id: AuditoriaTab; label: string; icon: ReactNode }> = [
-    { id: "todas", label: "Todas", icon: <Activity className="h-5 w-5" /> },
-    { id: "hoje", label: "Hoje", icon: <Clock3 className="h-5 w-5" /> },
-    { id: "cadastros", label: "Cadastros", icon: <UserRound className="h-5 w-5" /> },
-    { id: "financeiro", label: "Financeiro", icon: <WalletCards className="h-5 w-5" /> },
-    { id: "documentos", label: "Documentos", icon: <FileText className="h-5 w-5" /> },
-    { id: "criticas", label: "Críticas", icon: <ShieldCheck className="h-5 w-5" /> },
+      return !query || text.includes(query);
+    });
+  }, [logs, search, tab, userFilter]);
+
+  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const currentPage = Math.min(page, totalPages);
+
+  const visible = filtered.slice(
+    (currentPage - 1) * PAGE_SIZE,
+    currentPage * PAGE_SIZE
+  );
+
+  const metrics = [
+    { label: "Registros", value: stats.total, icon: Activity },
+    { label: "Hoje", value: stats.hoje, icon: Clock3 },
+    {
+      label: "Cadastros",
+      value: stats.empresas + stats.estagiarios,
+      icon: Building2,
+    },
+    { label: "Financeiro", value: stats.financeiro, icon: WalletCards },
+    { label: "Ações críticas", value: stats.criticas, icon: ShieldCheck },
   ];
 
+  const changes = selected ? getChanges(selected) : [];
+
   return (
-    <section className="mx-auto max-w-7xl px-6 py-8">
-      <div className="mb-8 grid gap-5 md:grid-cols-5">
-        <MetricCard
-          icon={<Activity className="h-7 w-7" />}
-          label="Registros"
-          value={String(stats.total)}
-        />
-        <MetricCard
-          icon={<Clock3 className="h-7 w-7 text-blue-700" />}
-          label="Hoje"
-          value={String(stats.hoje)}
-        />
-        <MetricCard
-          icon={<Building2 className="h-7 w-7" />}
-          label="Cadastros"
-          value={String(stats.empresas + stats.estagiarios)}
-        />
-        <MetricCard
-          icon={<WalletCards className="h-7 w-7" />}
-          label="Financeiro"
-          value={String(stats.financeiro)}
-        />
-        <MetricCard
-          icon={<ShieldCheck className="h-7 w-7 text-yellow-700" />}
-          label="Críticas"
-          value={String(stats.criticas)}
-        />
+    <section className="mx-auto w-full min-w-0 max-w-7xl space-y-5 px-3 py-6 sm:px-6">
+
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
+        {metrics.map((metric) => {
+          const Icon = metric.icon;
+
+          return (
+            <div
+              key={metric.label}
+              className="min-w-0 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"
+            >
+              <Icon className="mb-3 h-5 w-5 text-blue-700" />
+              <p className="text-xs font-bold text-slate-500">
+                {metric.label}
+              </p>
+              <p className="mt-1 text-2xl font-black text-blue-950">
+                {metric.value}
+              </p>
+            </div>
+          );
+        })}
       </div>
 
-      <div className="mb-6 rounded-3xl bg-white p-4 shadow-sm">
-        <div className="flex overflow-x-auto rounded-2xl bg-slate-100 p-1">
-          {tabs.map((item) => (
+      <div className="min-w-0 space-y-4 rounded-3xl border border-slate-200 bg-white p-4 shadow-sm">
+
+        <div className="grid grid-cols-2 gap-1 rounded-2xl bg-slate-100 p-1 sm:grid-cols-3 xl:grid-cols-6">
+          {["Todas", "Hoje", "Cadastros", "Financeiro", "Documentos", "Críticas"].map((name) => (
             <button
-              key={item.id}
+              key={name}
               type="button"
-              onClick={() => setTab(item.id)}
-              className={`inline-flex min-h-14 flex-1 shrink-0 items-center justify-center gap-2 rounded-xl px-5 py-3 text-base font-black ${
-                tab === item.id
+              onClick={() => {
+                setTab(name);
+                setPage(1);
+              }}
+              className={`min-h-11 min-w-0 rounded-xl px-2 py-2 text-xs font-bold transition ${
+                tab === name
                   ? "bg-white text-blue-950 shadow-sm"
-                  : "text-slate-500 hover:text-blue-950"
+                  : "text-slate-500 hover:bg-white"
               }`}
             >
-              {item.icon}
-              {item.label}
+              {name}
             </button>
           ))}
         </div>
 
-        <div className="mt-4 flex flex-col gap-3 xl:flex-row xl:items-center">
-          <div className="relative flex-1">
-            <Search className="pointer-events-none absolute left-4 top-3.5 h-5 w-5 text-slate-400" />
+        <div className="grid min-w-0 gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,230px)_auto]">
+
+          <div className="relative min-w-0">
+            <Search className="absolute left-3 top-3.5 h-4 w-4 text-slate-400" />
             <input
               value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              placeholder="Pesquisar ação, área, tabela, motivo ou usuário"
-              className="h-12 w-full rounded-xl border border-slate-200 pl-12 pr-4 text-sm font-bold outline-none focus:border-blue-500"
+              onChange={(event) => {
+                setSearch(event.target.value);
+                setPage(1);
+              }}
+              placeholder="Pesquisar ocorrência..."
+              className="h-11 w-full min-w-0 rounded-xl border border-slate-200 pl-10 pr-3 text-sm outline-none focus:border-blue-500"
             />
           </div>
 
+          <select
+            value={userFilter}
+            onChange={(event) => {
+              setUserFilter(event.target.value);
+              setPage(1);
+            }}
+            className="h-11 w-full min-w-0 rounded-xl border border-slate-200 bg-white px-3 text-sm text-blue-950"
+          >
+            <option value="">Todos os usuários</option>
+            {users.map(([key, name]) => (
+              <option key={key} value={key}>{name}</option>
+            ))}
+          </select>
+
           <button
             type="button"
-            onClick={() => setAjudaOpen(true)}
-            className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-5 py-3 font-black text-blue-950 hover:bg-slate-50 xl:ml-auto"
+            onClick={() => setHelpOpen(true)}
+            className="flex items-center justify-center gap-2 rounded-xl border border-slate-200 px-4 py-2 text-sm font-bold text-blue-950"
           >
-            <HelpCircle className="h-5 w-5 text-blue-700" />
+            <HelpCircle className="h-4 w-4 text-blue-700" />
             Ajuda
           </button>
         </div>
+
+        {(search || userFilter || tab !== "Todas") && (
+          <button
+            type="button"
+            onClick={() => {
+              setSearch("");
+              setUserFilter("");
+              setTab("Todas");
+              setPage(1);
+            }}
+            className="flex items-center gap-2 text-xs font-bold text-blue-700"
+          >
+            <X className="h-3.5 w-3.5" />
+            Limpar filtros
+          </button>
+        )}
       </div>
 
-      <TableShell
-        title="Auditoria"
-        description="Histórico de ações, alterações, baixas, emissões e mudanças sensíveis."
-      >
-        <AuditoriaTable logs={filtered} onDetails={setSelected} />
-      </TableShell>
+      <div className="w-full min-w-0 rounded-3xl border border-slate-200 bg-white p-3 shadow-sm sm:p-5">
+
+        <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="text-xl font-black text-blue-950">
+              Histórico de ocorrências
+            </h2>
+            <p className="mt-1 text-xs text-slate-500">
+              Clique em uma ocorrência para visualizar os detalhes.
+            </p>
+          </div>
+
+          <span className="text-xs font-bold text-slate-500">
+            {filtered.length} registros
+          </span>
+        </div>
+
+        <div className="hidden gap-3 px-4 py-3 text-[10px] font-black uppercase tracking-wider text-slate-500 xl:grid xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1.4fr)_minmax(0,1fr)_20px]">
+          <span>Ocorrência</span>
+          <span>Módulo</span>
+          <span>Responsável</span>
+          <span>Data e hora</span>
+          <span />
+        </div>
+
+        <div className="space-y-2">
+          {visible.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => setSelected(item)}
+              className="group grid w-full min-w-0 grid-cols-1 items-center gap-3 rounded-2xl border border-slate-100 bg-slate-50 p-4 text-left transition hover:border-blue-200 hover:bg-blue-50 focus-visible:outline-2 focus-visible:outline-blue-600 sm:grid-cols-2 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1.4fr)_minmax(0,1fr)_20px]"
+            >
+
+              <div className="flex min-w-0 items-center gap-3">
+                <div className="shrink-0 rounded-xl bg-blue-100 p-2.5">
+                  <FileText className="h-4 w-4 text-blue-700" />
+                </div>
+
+                <div className="min-w-0">
+                  <p className="break-words text-sm font-black text-blue-950 [overflow-wrap:anywhere]">
+                    {actionLabel(item.acao)}
+                  </p>
+
+                  {isCritical(item.acao) && (
+                    <span className="text-[10px] font-semibold text-amber-700">
+                      Operação sensível
+                    </span>
+                  )}
+                </div>
+              </div>
+
+              <div className="min-w-0">
+                <p className="mb-1 text-[10px] uppercase text-slate-400 xl:hidden">
+                  Módulo
+                </p>
+
+                <span className="inline-block max-w-full rounded-lg bg-blue-100 px-2 py-1 text-xs font-bold text-blue-800 [overflow-wrap:anywhere]">
+                  {areaLabel(item)}
+                </span>
+              </div>
+
+              <div className="min-w-0">
+                <p className="mb-1 text-[10px] uppercase text-slate-400 xl:hidden">
+                  Responsável
+                </p>
+
+                <div className="flex min-w-0 items-center gap-2">
+                  <UserRound className="h-4 w-4 shrink-0 text-slate-400" />
+                  <p className="min-w-0 text-xs font-semibold text-slate-700 [overflow-wrap:anywhere]">
+                    {item.usuario_nome || "Usuário não registrado"}
+                  </p>
+                </div>
+              </div>
+
+              <div className="min-w-0 text-xs font-semibold text-slate-600">
+                {formatDate(item.created_at)}
+              </div>
+
+              <ChevronRight className="hidden h-4 w-4 text-blue-700 xl:block" />
+
+            </button>
+          ))}
+
+          {visible.length === 0 && (
+            <div className="rounded-2xl bg-slate-50 p-10 text-center">
+              <FileText className="mx-auto mb-3 h-8 w-8 text-slate-300" />
+              <p className="text-sm font-bold text-slate-600">
+                Nenhuma ocorrência encontrada.
+              </p>
+            </div>
+          )}
+        </div>
+
+        <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4">
+
+          <p className="text-xs text-slate-500">
+            Página {currentPage} de {totalPages}
+          </p>
+
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              disabled={currentPage <= 1}
+              onClick={() => setPage(currentPage - 1)}
+              className="flex items-center gap-1 rounded-xl border border-slate-200 px-3 py-2 text-xs font-bold text-blue-950 disabled:opacity-30"
+            >
+              <ChevronLeft className="h-4 w-4" />
+              Anterior
+            </button>
+
+            <button
+              type="button"
+              disabled={currentPage >= totalPages}
+              onClick={() => setPage(currentPage + 1)}
+              className="flex items-center gap-1 rounded-xl border border-slate-200 px-3 py-2 text-xs font-bold text-blue-950 disabled:opacity-30"
+            >
+              Próxima
+              <ChevronRight className="h-4 w-4" />
+            </button>
+          </div>
+
+        </div>
+
+        {logs.length >= 700 && (
+          <p className="mt-3 text-xs text-slate-500">
+            Exibindo os 700 registros mais recentes disponíveis.
+          </p>
+        )}
+      </div>
 
       <Modal
         open={Boolean(selected)}
         onClose={() => setSelected(null)}
-        title="Detalhes da auditoria"
-        description="Registro completo da ação selecionada."
+        title="Detalhes da ocorrência"
+        description="Informações e alterações registradas pelo sistema."
         size="xl"
       >
-        {selected ? (
-          <div className="space-y-5">
-            <div className="grid gap-4 md:grid-cols-2">
-              <div className="rounded-2xl border border-slate-100 bg-slate-50 p-4">
-                <p className="text-sm font-black text-slate-500">Ação</p>
-                <p className="mt-1 font-black text-blue-950">{selected.acao}</p>
-              </div>
+        {selected && (
+          <div className="min-w-0 space-y-5">
 
-              <div className="rounded-2xl border border-slate-100 bg-slate-50 p-4">
-                <p className="text-sm font-black text-slate-500">Área</p>
-                <p className="mt-1 font-black text-blue-950">{areaLabel(selected)}</p>
-              </div>
-
-              <div className="rounded-2xl border border-slate-100 bg-slate-50 p-4">
-                <p className="text-sm font-black text-slate-500">Tabela</p>
-                <p className="mt-1 font-black text-blue-950">
-                  {selected.tabela || "Não informado"}
-                </p>
-              </div>
-
-              <div className="rounded-2xl border border-slate-100 bg-slate-50 p-4">
-                <p className="text-sm font-black text-slate-500">Data</p>
-                <p className="mt-1 font-black text-blue-950">
-                  {formatDateTime(selected.created_at)}
-                </p>
-              </div>
-            </div>
-
-            <div className="rounded-2xl border border-slate-100 bg-slate-50 p-4">
-              <p className="text-sm font-black text-slate-500">Motivo</p>
-              <p className="mt-1 font-semibold text-slate-700">
-                {selected.motivo || "Sem motivo registrado"}
+            <div className="rounded-2xl bg-blue-50 p-4">
+              <p className="text-xs font-semibold text-blue-600">Ação realizada</p>
+              <p className="mt-1 break-words text-lg font-black text-blue-950">
+                {actionLabel(selected.acao)}
               </p>
             </div>
 
-            <div className="grid gap-4 lg:grid-cols-2">
-              <div className="rounded-2xl border border-slate-100 bg-slate-950 p-4">
-                <p className="mb-3 text-sm font-black text-white">Valor anterior</p>
-                <pre className="max-h-[360px] overflow-auto whitespace-pre-wrap text-xs leading-6 text-slate-100">
-                  {JSON.stringify(selected.valor_anterior, null, 2)}
-                </pre>
-              </div>
-
-              <div className="rounded-2xl border border-slate-100 bg-slate-950 p-4">
-                <p className="mb-3 text-sm font-black text-white">Valor novo</p>
-                <pre className="max-h-[360px] overflow-auto whitespace-pre-wrap text-xs leading-6 text-slate-100">
-                  {JSON.stringify(selected.valor_novo, null, 2)}
-                </pre>
-              </div>
+            <div className="grid min-w-0 gap-3 sm:grid-cols-2">
+              {[
+                ["Usuário responsável", selected.usuario_nome || "Usuário não registrado"],
+                ["E-mail do responsável", selected.usuario_email || "Não registrado"],
+                ["Módulo", areaLabel(selected)],
+                ["Data e horário", formatDate(selected.created_at)],
+              ].map(([label, value]) => (
+                <div
+                  key={label}
+                  className="min-w-0 rounded-xl border border-slate-200 p-3"
+                >
+                  <p className="text-xs font-bold text-slate-500">{label}</p>
+                  <p className="mt-1 text-sm font-bold text-blue-950 [overflow-wrap:anywhere]">
+                    {value}
+                  </p>
+                </div>
+              ))}
             </div>
+
+            <div className="rounded-xl bg-slate-50 p-4">
+              <p className="text-xs font-bold text-slate-500">Motivo da operação</p>
+              <p className="mt-2 text-sm text-slate-700 [overflow-wrap:anywhere]">
+                {selected.motivo || "Nenhum motivo registrado."}
+              </p>
+            </div>
+
+            <div>
+              <h3 className="mb-3 font-black text-blue-950">
+                Informações alteradas
+              </h3>
+
+              {changes.length === 0 ? (
+                <p className="rounded-xl bg-slate-50 p-4 text-sm text-slate-500">
+                  Nenhuma diferença exibível foi identificada nos dados registrados.
+                </p>
+              ) : (
+                <div className="space-y-3">
+                  {changes.map((change) => (
+                    <div
+                      key={change.key}
+                      className="min-w-0 rounded-xl border border-slate-200 p-3"
+                    >
+                      <p className="mb-3 text-sm font-black text-blue-950">
+                        {change.label}
+                      </p>
+
+                      <div className="grid min-w-0 gap-2 sm:grid-cols-2">
+
+                        <div className="min-w-0 rounded-lg bg-red-50 p-3">
+                          <p className="mb-1 text-[10px] font-black uppercase text-red-600">
+                            Antes
+                          </p>
+                          <p className="whitespace-pre-wrap text-sm text-slate-700 [overflow-wrap:anywhere]">
+                            {displayValue(change.before)}
+                          </p>
+                        </div>
+
+                        <div className="min-w-0 rounded-lg bg-emerald-50 p-3">
+                          <p className="mb-1 text-[10px] font-black uppercase text-emerald-700">
+                            Depois
+                          </p>
+                          <p className="whitespace-pre-wrap text-sm text-slate-700 [overflow-wrap:anywhere]">
+                            {displayValue(change.after)}
+                          </p>
+                        </div>
+
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <details className="rounded-xl border border-slate-200 p-3">
+              <summary className="cursor-pointer text-xs font-bold text-slate-500">
+                Identificadores técnicos
+              </summary>
+
+              <div className="mt-3 space-y-2 text-xs text-slate-600 [overflow-wrap:anywhere]">
+                <p>Ocorrência: {selected.id}</p>
+                <p>Usuário: {selected.usuario_id || "Não registrado"}</p>
+                <p>Registro: {selected.entity_id || "Não informado"}</p>
+                <p>Tabela: {selected.tabela || "Não informada"}</p>
+              </div>
+            </details>
+
+            <button
+              type="button"
+              onClick={() => setSelected(null)}
+              className="w-full rounded-xl bg-blue-950 px-5 py-3 text-sm font-bold text-white hover:bg-blue-900"
+            >
+              Fechar detalhes
+            </button>
+
           </div>
-        ) : null}
+        )}
       </Modal>
 
       <Modal
-        open={ajudaOpen}
-        onClose={() => setAjudaOpen(false)}
-        title="Ajuda de auditoria"
-        description="Resumo operacional da página."
+        open={helpOpen}
+        onClose={() => setHelpOpen(false)}
+        title="Ajuda da auditoria"
+        description="Como consultar o histórico do sistema."
         size="md"
       >
-        <div className="space-y-4 text-sm leading-7 text-slate-600">
-          <p>
-            Esta tela mostra ações importantes realizadas no sistema, como
-            cadastros, alterações, baixas financeiras, emissões de PDF e
-            arquivamento de documentos.
-          </p>
-          <p>
-            Use os filtros por aba para analisar áreas específicas e o botão
-            <strong> Detalhes</strong> para visualizar valores anteriores e
-            novos.
-          </p>
-          <p>
-            Alterações sensíveis devem sempre manter motivo registrado para
-            rastreabilidade.
-          </p>
+        <div className="space-y-3 text-sm leading-6 text-slate-600">
+          <p>Utilize as abas para consultar as operações por categoria.</p>
+          <p>Pesquise pelo nome da ação, módulo, data ou responsável.</p>
+          <p>Clique na ocorrência para conferir as informações anteriores e posteriores.</p>
+          <p>Registros antigos podem não possuir identificação do usuário.</p>
         </div>
       </Modal>
+
     </section>
   );
 }

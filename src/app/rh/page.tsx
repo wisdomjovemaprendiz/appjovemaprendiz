@@ -1,3 +1,4 @@
+import "@/styles/rh-administracao.css";
 export const revalidate = 0;
 export const dynamic = "force-dynamic";
 import { PageHeader } from "@/components/layout/RhShell";
@@ -23,7 +24,9 @@ export default async function RhDashboardPage() {
         </section>
       ) : null}
 
-      <DashboardWorkspace data={data} />
+      <div className="rh-admin-scope rh-dashboard">
+<DashboardWorkspace data={data} />
+</div>
     </>
   );
 }

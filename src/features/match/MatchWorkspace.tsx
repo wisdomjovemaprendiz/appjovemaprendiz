@@ -1,5 +1,9 @@
 "use client";
 
+import "@/styles/rh-operacional.css";
+import "@/styles/rh-financeiro-match.css";
+
+
 import { useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import { registrarDecisaoMatchAction } from "@/actions/rh/match.actions";
@@ -62,8 +66,8 @@ function MatchTable({
   }
 
   return (
-    <div className="overflow-x-auto">
-      <table className="min-w-[1100px] w-full border-separate border-spacing-y-2">
+    <div className="rh-table-viewport">
+      <table className="rh-compact-table w-full border-separate border-spacing-y-2">
         <thead>
           <tr className="text-left text-xs font-black uppercase tracking-wide text-slate-500">
             <th className="px-4 py-2">Compatibilidade</th>
@@ -78,12 +82,12 @@ function MatchTable({
         <tbody>
           {matches.map((item) => (
             <tr key={`${item.company_id}-${item.student_id}`} className="bg-slate-50">
-              <td className="rounded-l-2xl px-4 py-4">
-                <div className="flex items-center gap-3">
-                  <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-white text-xl font-black text-blue-950">
+              <td data-label="Compatibilidade" className="rounded-l-2xl px-4 py-4">
+                <div className="flex min-w-0 flex-wrap items-center gap-2">
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white text-sm font-black text-blue-950">
                     {Math.round(item.match_percent)}%
                   </div>
-                  <div className="min-w-[160px]">
+                  <div className="min-w-0 flex-1">
                     <div className="h-2 rounded-full bg-slate-200">
                       <div
                         className="h-2 rounded-full bg-blue-700"
@@ -103,14 +107,14 @@ function MatchTable({
                 </div>
               </td>
 
-              <td className="px-4 py-4">
+              <td data-label="Empresa" className="px-4 py-4">
                 <p className="font-black text-blue-950">{companyName(item)}</p>
                 <p className="text-xs font-semibold text-slate-500">
                   Empresa concedente
                 </p>
               </td>
 
-              <td className="px-4 py-4">
+              <td data-label="Estagiário" className="px-4 py-4">
                 <p className="font-black text-blue-950">
                   {item.student_name || "Estagiário sem nome"}
                 </p>
@@ -120,11 +124,11 @@ function MatchTable({
                 </p>
               </td>
 
-              <td className="px-4 py-4 font-bold text-slate-700">
+              <td data-label="Skills" className="px-4 py-4 font-bold text-slate-700">
                 {item.total_match} de {item.total_skills_empresa}
               </td>
 
-              <td className="px-4 py-4">
+              <td data-label="Decisão" className="px-4 py-4">
                 <StatusPill tone={decisionTone(item.decisao)}>
                   {decisionLabel(item.decisao)}
                 </StatusPill>
@@ -135,9 +139,9 @@ function MatchTable({
                 ) : null}
               </td>
 
-              <td className="rounded-r-2xl px-4 py-4">
-                <div className="flex justify-end gap-2">
-                  <button
+              <td data-label="Ações" className="rounded-r-2xl px-4 py-4">
+                <div className="rh-row-actions flex flex-nowrap items-center justify-end gap-[5px]">
+                  <button title="Encaminhar" aria-label="Encaminhar"
                     type="button"
                     onClick={() => onDecision(item, "encaminhar")}
                     className="inline-flex items-center gap-2 rounded-xl bg-green-600 px-3 py-2 text-xs font-black text-white hover:bg-green-700"
@@ -146,7 +150,7 @@ function MatchTable({
                     Encaminhar
                   </button>
 
-                  <button
+                  <button title="Analisar" aria-label="Analisar"
                     type="button"
                     onClick={() => onDecision(item, "analisar_depois")}
                     className="inline-flex items-center gap-2 rounded-xl border border-yellow-100 bg-white px-3 py-2 text-xs font-black text-yellow-800 hover:bg-yellow-50"
@@ -155,7 +159,7 @@ function MatchTable({
                     Analisar
                   </button>
 
-                  <button
+                  <button title="Ignorar" aria-label="Ignorar"
                     type="button"
                     onClick={() => onDecision(item, "ignorar")}
                     className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-black text-slate-600 hover:bg-slate-50"
@@ -250,8 +254,8 @@ export function MatchWorkspace({
         : "Confirmar ignorar";
 
   return (
-    <section className="mx-auto max-w-7xl px-6 py-8">
-      <div className="mb-8 grid gap-5 md:grid-cols-5">
+    <section className="rh-operacional rh-match mx-auto w-full min-w-0 max-w-[1600px] px-3 py-6 sm:px-5">
+      <div className="rh-metric-grid mb-5 grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
         <MetricCard
           icon={<Users className="h-7 w-7" />}
           label="Matches"
@@ -280,14 +284,14 @@ export function MatchWorkspace({
         />
       </div>
 
-      <div className="mb-6 rounded-3xl bg-white p-4 shadow-sm">
-        <div className="flex overflow-x-auto rounded-2xl bg-slate-100 p-1">
+      <div className="mb-6 rounded-2xl border border-slate-100 bg-white p-4 shadow-sm">
+        <div className="rh-tab-grid grid gap-1 rounded-xl bg-slate-100 p-1">
           {tabs.map((item) => (
             <button
               key={item.id}
               type="button"
               onClick={() => setTab(item.id)}
-              className={`inline-flex min-h-14 flex-1 shrink-0 items-center justify-center gap-2 rounded-xl px-5 py-3 text-base font-black ${
+              className={`inline-flex min-h-10 min-w-0 items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm font-bold ${
                 tab === item.id
                   ? "bg-white text-blue-950 shadow-sm"
                   : "text-slate-500 hover:text-blue-950"

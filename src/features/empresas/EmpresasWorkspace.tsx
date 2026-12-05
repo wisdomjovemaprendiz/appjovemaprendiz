@@ -1,10 +1,18 @@
 "use client";
 
 import { Modal } from "@/components/ui/Modal";
+import { EstagiariosWorkspace } from "@/features/estagiarios/EstagiariosWorkspace";
+import type { EstagiarioListItem } from "@/data/rh/estagiarios.data";
+import {
+  correspondeEmpresa,
+  type EmpresaFiltro,
+} from "@/lib/rh/filtros-estagiarios";
+import styles from "./EmpresasLayout.module.css";
 import { EmpresaForm } from "@/features/empresas/EmpresaForm";
 import {
   AlertTriangle,
   Building2,
+  UsersRound,
   CheckCircle2,
   Edit,
   Loader2,
@@ -79,10 +87,42 @@ async function parseApiResponse(response: Response): Promise<ApiResult> {
   }
 }
 
-export function EmpresasWorkspace({ empresas }: { empresas: EmpresaRow[] }) {
+export function EmpresasWorkspace({
+  empresas,
+  estagiarios = [],
+  estagiariosError,
+}: {
+  empresas: EmpresaRow[];
+  estagiarios?: EstagiarioListItem[];
+  estagiariosError?: string;
+}) {
   const [rows, setRows] = useState<EmpresaRow[]>(empresas);
   const [tab, setTab] = useState<Tab>("ativas");
   const [search, setSearch] = useState("");
+  const [empresaSelecionada, setEmpresaSelecionada] =
+    useState<EmpresaRow | null>(null);
+
+  const empresasFiltro = useMemo<EmpresaFiltro[]>(
+    () => rows.map((item) => ({
+      id: String(item.id),
+      nome_fantasia: item.nome_fantasia || null,
+      razao_social: item.razao_social || null,
+    })),
+    [rows]
+  );
+
+  const estagiariosVinculados = useMemo(
+    () => empresaSelecionada
+      ? estagiarios.filter((item) =>
+          correspondeEmpresa(
+            item,
+            empresasFiltro,
+            String(empresaSelecionada.id)
+          )
+        )
+      : [],
+    [empresaSelecionada, estagiarios, empresasFiltro]
+  );
   const [newOpen, setNewOpen] = useState(false);
   const [deleteEmpresa, setDeleteEmpresa] = useState<EmpresaRow | null>(null);
   const [deleteText, setDeleteText] = useState("");
@@ -274,7 +314,7 @@ export function EmpresasWorkspace({ empresas }: { empresas: EmpresaRow[] }) {
   }
 
   return (
-    <section className="mx-auto max-w-7xl px-6 py-8">
+    <section className="mx-auto w-full min-w-0 max-w-[1600px] px-3 py-6 sm:px-5">
       {actionMessage ? (
         <div
           className={`mb-6 rounded-2xl border p-4 text-sm font-black ${
@@ -287,38 +327,38 @@ export function EmpresasWorkspace({ empresas }: { empresas: EmpresaRow[] }) {
         </div>
       ) : null}
 
-      <div className="mb-6 grid gap-4 md:grid-cols-4">
-        <div className="rounded-3xl bg-white p-6 shadow-sm">
-          <p className="text-sm font-black uppercase tracking-[0.25em] text-slate-400">
+      <div className="mb-5 grid grid-cols-2 gap-3 md:grid-cols-4">
+        <div className="rounded-2xl border border-slate-100 bg-white p-4 shadow-sm">
+          <p className="text-xs font-bold text-slate-500">
             Empresas
           </p>
-          <p className="mt-3 text-3xl font-black text-blue-950">{stats.total}</p>
+          <p className="mt-2 text-2xl font-black text-blue-950">{stats.total}</p>
         </div>
 
-        <div className="rounded-3xl bg-white p-6 shadow-sm">
-          <p className="text-sm font-black uppercase tracking-[0.25em] text-slate-400">
+        <div className="rounded-2xl border border-slate-100 bg-white p-4 shadow-sm">
+          <p className="text-xs font-bold text-slate-500">
             Ativas
           </p>
-          <p className="mt-3 text-3xl font-black text-blue-950">{stats.ativas}</p>
+          <p className="mt-2 text-2xl font-black text-blue-950">{stats.ativas}</p>
         </div>
 
-        <div className="rounded-3xl bg-white p-6 shadow-sm">
-          <p className="text-sm font-black uppercase tracking-[0.25em] text-slate-400">
+        <div className="rounded-2xl border border-slate-100 bg-white p-4 shadow-sm">
+          <p className="text-xs font-bold text-slate-500">
             Inativas
           </p>
-          <p className="mt-3 text-3xl font-black text-blue-950">{stats.inativas}</p>
+          <p className="mt-2 text-2xl font-black text-blue-950">{stats.inativas}</p>
         </div>
 
-        <div className="rounded-3xl bg-white p-6 shadow-sm">
-          <p className="text-sm font-black uppercase tracking-[0.25em] text-slate-400">
+        <div className="rounded-2xl border border-slate-100 bg-white p-4 shadow-sm">
+          <p className="text-xs font-bold text-slate-500">
             Com CNPJ
           </p>
-          <p className="mt-3 text-3xl font-black text-blue-950">{stats.comCnpj}</p>
+          <p className="mt-2 text-2xl font-black text-blue-950">{stats.comCnpj}</p>
         </div>
       </div>
 
       <div className="mb-6 rounded-3xl bg-white p-4 shadow-sm">
-        <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
+        <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
           <div className="flex rounded-2xl bg-slate-100 p-1">
             {[
               { id: "ativas", label: "Ativas" },
@@ -329,7 +369,7 @@ export function EmpresasWorkspace({ empresas }: { empresas: EmpresaRow[] }) {
                 key={item.id}
                 type="button"
                 onClick={() => setTab(item.id as Tab)}
-                className={`min-h-12 rounded-xl px-10 text-sm font-black ${
+                className={`min-h-10 flex-1 rounded-xl px-4 text-sm font-bold ${
                   tab === item.id
                     ? "bg-white text-blue-950 shadow-sm"
                     : "text-slate-500 hover:text-blue-950"
@@ -363,133 +403,269 @@ export function EmpresasWorkspace({ empresas }: { empresas: EmpresaRow[] }) {
         </div>
       </div>
 
-      <div className="overflow-hidden rounded-3xl bg-white shadow-sm">
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[980px] border-collapse">
-            <thead>
-              <tr className="border-b border-slate-100 bg-slate-50 text-left text-xs font-black uppercase tracking-[0.25em] text-blue-950/70">
-                <th className="px-5 py-4">Empresa</th>
-                <th className="px-5 py-4">CNPJ</th>
-                <th className="px-5 py-4">Responsável</th>
-                <th className="px-5 py-4">Contato</th>
-                <th className="px-5 py-4">Status</th>
-                <th className="px-5 py-4 text-right">Ações</th>
-              </tr>
-            </thead>
+      <div className={styles.listContainer}>
 
-            <tbody className="divide-y divide-slate-100">
-              {filtered.length === 0 ? (
-                <tr>
-                  <td colSpan={6} className="px-5 py-12 text-center">
-                    <Building2 className="mx-auto h-10 w-10 text-slate-300" />
-                    <p className="mt-3 text-sm font-black text-slate-500">
-                      Nenhuma empresa encontrada neste filtro.
-                    </p>
-                  </td>
-                </tr>
-              ) : (
-                filtered.map((empresa) => {
-                  const id = String(empresa.id || "");
-                  const status = normalizeStatus(empresa.status);
-                  const isBusy = busyId === id;
-
-                  return (
-                    <tr key={id} className="text-sm hover:bg-slate-50">
-                      <td className="px-5 py-4">
-                        <p className="font-black uppercase text-blue-950">
-                          {getValue(empresa, ["nome_fantasia", "razao_social"], "Empresa sem nome")}
-                        </p>
-                        <p className="mt-1 text-xs font-semibold uppercase text-slate-500">
-                          {getValue(empresa, ["razao_social", "nome_fantasia"], "Sem razão social")}
-                        </p>
-                      </td>
-
-                      <td className="px-5 py-4 font-black text-blue-950">
-                        {getValue(empresa, ["cnpj"], "Não informado")}
-                      </td>
-
-                      <td className="px-5 py-4 font-bold text-slate-700">
-                        {getValue(empresa, ["responsavel_nome", "nome_responsavel"], "Não informado")}
-                      </td>
-
-                      <td className="px-5 py-4 font-bold text-slate-700">
-                        {getValue(empresa, ["telefone", "whatsapp", "email"], "Não informado")}
-                      </td>
-
-                      <td className="px-5 py-4">
-                        <span
-                          className={`inline-flex rounded-full border px-3 py-1 text-xs font-black ${statusClass(
-                            status,
-                          )}`}
-                        >
-                          {status}
-                        </span>
-                      </td>
-
-                      <td className="px-5 py-4">
-                        <div className="flex justify-end gap-2">
-                          <Link
-                            href={`/rh/empresas/${id}/editar`}
-                            className="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-blue-700 px-4 text-xs font-black text-white hover:bg-blue-800"
-                          >
-                            <Edit className="h-4 w-4" />
-                            Editar
-                          </Link>
-
-                          {status === "ativo" ? (
-                            <button
-                              type="button"
-                              disabled={isBusy}
-                              onClick={() => updateStatus(empresa, "inativo")}
-                              className="inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-red-100 bg-red-50 px-4 text-xs font-black text-red-700 hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-60"
-                            >
-                              {isBusy ? (
-                                <Loader2 className="h-4 w-4 animate-spin" />
-                              ) : (
-                                <XCircle className="h-4 w-4" />
-                              )}
-                              Inativar
-                            </button>
-                          ) : (
-                            <>
-                              <button
-                                type="button"
-                                disabled={isBusy}
-                                onClick={() => updateStatus(empresa, "ativo")}
-                                className="inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-green-100 bg-green-50 px-4 text-xs font-black text-green-700 hover:bg-green-100 disabled:cursor-not-allowed disabled:opacity-60"
-                              >
-                                {isBusy ? (
-                                  <Loader2 className="h-4 w-4 animate-spin" />
-                                ) : (
-                                  <CheckCircle2 className="h-4 w-4" />
-                                )}
-                                Reativar
-                              </button>
-
-                              <button
-                                type="button"
-                                disabled={isBusy}
-                                onClick={() => {
-                                  setDeleteText("");
-                                  setDeleteEmpresa(empresa);
-                                }}
-                                className="inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-red-200 bg-white px-4 text-xs font-black text-red-700 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-60"
-                              >
-                                <Trash2 className="h-4 w-4" />
-                                Excluir
-                              </button>
-                            </>
-                          )}
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })
-              )}
-            </tbody>
-          </table>
+        <div className={styles.listHeader}>
+          <div>Empresa</div>
+          <div>CNPJ</div>
+          <div>Responsavel</div>
+          <div>Contato</div>
+          <div>Status</div>
+          <div className="text-right">Acoes</div>
         </div>
+
+        {filtered.length === 0 ? (
+          <div className="px-5 py-12 text-center">
+            <Building2 className="mx-auto h-10 w-10 text-slate-300" />
+            <p className="mt-3 text-sm font-bold text-slate-500">
+              Nenhuma empresa encontrada.
+            </p>
+          </div>
+        ) : (
+          filtered.map((empresa) => {
+            const id = String(empresa.id || "");
+            const status = normalizeStatus(empresa.status);
+            const isBusy = busyId === id;
+
+            const nome = getValue(
+              empresa,
+              ["nome_fantasia", "razao_social"],
+              "Empresa sem nome"
+            );
+
+            const razao = getValue(
+              empresa,
+              ["razao_social"],
+              ""
+            );
+
+            const cnpj = getValue(empresa, ["cnpj"], "-");
+
+            const responsavel = getValue(
+              empresa,
+              ["responsavel_nome", "nome_responsavel"],
+              "-"
+            );
+
+            const contato = getValue(
+              empresa,
+              ["telefone", "whatsapp", "email"],
+              "-"
+            );
+
+            return (
+              <article key={id} className={styles.companyRow}>
+
+                <div className={styles.companyName}>
+                  <div className="flex min-w-0 items-center gap-3">
+
+                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-700">
+                      <Building2 className="h-5 w-5" />
+                    </div>
+
+                    <div className="min-w-0">
+
+                      <p
+                        title={nome}
+                        className="break-words text-sm font-black leading-5 text-blue-950"
+                      >
+                        {nome}
+                      </p>
+
+                      {razao && razao !== nome && (
+                        <p
+                          title={razao}
+                          className="mt-1 break-words text-[11px] font-medium leading-4 text-slate-500"
+                        >
+                          {razao}
+                        </p>
+                      )}
+
+                    </div>
+
+                  </div>
+                </div>
+
+                <div className={styles.cnpj}>
+                  <span className={styles.mobileLabel}>CNPJ</span>
+                  <p className="whitespace-nowrap text-xs font-bold tabular-nums text-blue-950">
+                    {cnpj}
+                  </p>
+                </div>
+
+                <div className={styles.responsavel}>
+                  <span className={styles.mobileLabel}>Responsavel</span>
+                  <p
+                    title={responsavel}
+                    className="break-words text-xs font-medium leading-5 text-slate-700"
+                  >
+                    {responsavel}
+                  </p>
+                </div>
+
+                <div className={styles.contato}>
+                  <span className={styles.mobileLabel}>Contato</span>
+                  <p
+                    title={contato}
+                    className="text-xs font-medium text-slate-700 [overflow-wrap:anywhere]"
+                  >
+                    {contato}
+                  </p>
+                </div>
+
+                <div className={styles.status}>
+                  <span
+                    className={`inline-flex whitespace-nowrap rounded-lg border px-2.5 py-1 text-[11px] font-bold ${statusClass(status)}`}
+                  >
+                    {status === "ativo" ? "Ativa" : "Inativa"}
+                  </span>
+                </div>
+
+                <div className={styles.actions}>
+
+                  <button
+                    type="button"
+                    title="Listar estagiarios"
+                    aria-label={`Listar estagiarios de ${nome}`}
+                    onClick={() => setEmpresaSelecionada(empresa)}
+                    className={`${styles.actionButton} border-blue-200 bg-blue-50 text-blue-700 hover:bg-blue-100`}
+                  >
+                    <UsersRound className="h-[18px] w-[18px]" />
+                  </button>
+
+                  <Link
+                    href={`/rh/empresas/${id}/editar`}
+                    title="Editar empresa"
+                    aria-label={`Editar ${nome}`}
+                    className={`${styles.actionButton} border-blue-700 bg-blue-700 text-white hover:bg-blue-800`}
+                  >
+                    <Edit className="h-4 w-4" style={{ color: "#ffffff", stroke: "#ffffff" }} />
+                  </Link>
+
+                  {status === "ativo" ? (
+
+                    <button
+                      type="button"
+                      disabled={isBusy}
+                      title="Inativar empresa"
+                      aria-label={`Inativar ${nome}`}
+                      onClick={() =>
+                        updateStatus(empresa, "inativo")
+                      }
+                      className={`${styles.actionButton} border-red-100 bg-red-50 text-red-700 hover:bg-red-100`}
+                    >
+                      {isBusy ? (
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                      ) : (
+                        <XCircle className="h-4 w-4" />
+                      )}
+                    </button>
+
+                  ) : (
+
+                    <>
+                      <button
+                        type="button"
+                        disabled={isBusy}
+                        title="Reativar empresa"
+                        aria-label={`Reativar ${nome}`}
+                        onClick={() =>
+                          updateStatus(empresa, "ativo")
+                        }
+                        className={`${styles.actionButton} border-green-100 bg-green-50 text-green-700 hover:bg-green-100`}
+                      >
+                        {isBusy ? (
+                          <Loader2 className="h-4 w-4 animate-spin" />
+                        ) : (
+                          <CheckCircle2 className="h-4 w-4" />
+                        )}
+                      </button>
+
+                      <button
+                        type="button"
+                        disabled={isBusy}
+                        title="Excluir empresa"
+                        aria-label={`Excluir ${nome}`}
+                        onClick={() => {
+                          setDeleteText("");
+                          setDeleteEmpresa(empresa);
+                        }}
+                        className={`${styles.actionButton} border-red-200 bg-white text-red-700 hover:bg-red-50`}
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </>
+
+                  )}
+
+                </div>
+
+              </article>
+            );
+          })
+        )}
+
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 px-4 py-3">
+
+          <p className="text-xs font-medium text-slate-500">
+            {filtered.length} empresa(s) encontrada(s)
+          </p>
+
+          <div className="flex flex-wrap items-center gap-4 text-[11px] text-slate-500">
+
+            <span className="flex items-center gap-1.5">
+              <UsersRound className="h-4 w-4 text-blue-700" />
+              Estagiarios
+            </span>
+
+            <span className="flex items-center gap-1.5">
+              <Edit className="h-4 w-4 text-blue-700" />
+              Editar
+            </span>
+
+            <span className="flex items-center gap-1.5">
+              <XCircle className="h-4 w-4 text-red-700" />
+              Inativar
+            </span>
+
+          </div>
+
+        </div>
+
       </div>
+
+      <Modal
+        open={Boolean(empresaSelecionada)}
+        onClose={() => setEmpresaSelecionada(null)}
+        title={empresaSelecionada
+          ? getValue(
+              empresaSelecionada,
+              ["nome_fantasia", "razao_social"],
+              "Empresa"
+            )
+          : "Empresa"}
+        description="Estagiarios vinculados a esta empresa."
+        size="wide"
+      >
+        {empresaSelecionada && (
+          estagiariosError ? (
+            <div className="rounded-xl bg-red-50 p-4 text-sm text-red-700">
+              Nao foi possivel carregar os estagiarios.
+            </div>
+          ) : (
+            <EstagiariosWorkspace
+              key={String(empresaSelecionada.id)}
+              estagiarios={estagiariosVinculados}
+              empresas={empresasFiltro.filter(
+                (item) =>
+                  item.id === String(empresaSelecionada.id)
+              )}
+              empresaInicial={String(empresaSelecionada.id)}
+              embedded
+            />
+          )
+        )}
+      </Modal>
 
       <Modal
         open={newOpen}

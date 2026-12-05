@@ -1,0 +1,156 @@
+
+/* RH Wisdom - Financeiro e Match */
+
+.rh-financeiro .rh-financial-list {
+  width: 100%;
+  min-width: 0;
+  container-type: inline-size;
+}
+
+.rh-financeiro .rh-carne-grid {
+  grid-template-columns:
+    minmax(0, 1.4fr)
+    minmax(0, 1fr)
+    48px
+    90px
+    100px
+    78px
+    159px;
+  gap: 8px;
+}
+
+.rh-financeiro .rh-parcela-grid {
+  grid-template-columns:
+    76px
+    minmax(0, 1.4fr)
+    45px
+    86px
+    100px
+    78px
+    88px
+    118px;
+  gap: 8px;
+}
+
+.rh-financeiro .rh-carne-grid > *,
+.rh-financeiro .rh-parcela-grid > * {
+  min-width: 0;
+}
+
+.rh-financeiro .rh-carne-grid > *,
+.rh-financeiro .rh-parcela-grid > * {
+  overflow-wrap: anywhere;
+}
+
+.rh-financeiro .rh-row-actions > button,
+.rh-financeiro .rh-row-actions > a,
+.rh-match .rh-row-actions > button,
+.rh-match .rh-row-actions > a {
+  flex: 0 0 36px;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  gap: 0;
+  font-size: 0;
+}
+
+.rh-financeiro .rh-row-actions svg,
+.rh-match .rh-row-actions svg {
+  width: 17px;
+  height: 17px;
+  flex-shrink: 0;
+}
+
+.rh-financeiro .rh-row-actions .bg-blue-700 svg,
+.rh-financeiro .rh-row-actions .bg-blue-700 svg *,
+.rh-financeiro .rh-row-actions .bg-green-600 svg,
+.rh-financeiro .rh-row-actions .bg-green-600 svg *,
+.rh-match .rh-row-actions .bg-green-600 svg,
+.rh-match .rh-row-actions .bg-green-600 svg * {
+  color: white !important;
+  stroke: white !important;
+}
+
+.rh-financeiro .rh-compact-table th:last-child {
+  width: 110px;
+}
+
+.rh-match .rh-compact-table th:first-child {
+  width: 17%;
+}
+
+.rh-match .rh-compact-table th:last-child {
+  width: 138px;
+}
+
+.rh-financeiro .rh-metric-grid,
+.rh-match .rh-metric-grid {
+  min-width: 0;
+}
+
+.rh-financeiro .rh-metric-grid p,
+.rh-match .rh-metric-grid p {
+  overflow-wrap: anywhere;
+}
+
+@container (max-width: 850px) {
+  .rh-financeiro
+  .rh-financial-list > .rh-carne-grid,
+
+  .rh-financeiro
+  .rh-financial-list > .rh-parcela-grid {
+    display: none;
+  }
+
+  .rh-financeiro .rh-carne-grid,
+  .rh-financeiro .rh-parcela-grid {
+    grid-template-columns:
+      repeat(2, minmax(0, 1fr));
+    gap: 10px 12px;
+    padding: 14px;
+  }
+
+  .rh-financeiro .rh-carne-grid > *:first-child {
+    grid-column: 1 / -1;
+  }
+
+  .rh-financeiro .rh-carne-grid > *:last-child,
+  .rh-financeiro .rh-parcela-grid > *:last-child {
+    grid-column: 1 / -1;
+    justify-content: flex-end;
+  }
+
+  .rh-financeiro .rh-carne-grid > *:nth-child(3)::before,
+  .rh-financeiro .rh-parcela-grid > *:nth-child(3)::before {
+    content: "Parcela";
+    display: block;
+    color: #64748b;
+    font-size: 10px;
+    margin-bottom: 3px;
+  }
+
+  .rh-financeiro .rh-carne-grid > *:nth-child(4)::before,
+  .rh-financeiro .rh-parcela-grid > *:nth-child(4)::before {
+    content: "Vencimento";
+    display: block;
+    color: #64748b;
+    font-size: 10px;
+    margin-bottom: 3px;
+  }
+
+  .rh-financeiro .rh-carne-grid > *:nth-child(5)::before,
+  .rh-financeiro .rh-parcela-grid > *:nth-child(5)::before {
+    content: "Valor";
+    display: block;
+    color: #64748b;
+    font-size: 10px;
+    margin-bottom: 3px;
+  }
+}
+
+@container (max-width: 360px) {
+  .rh-financeiro .rh-carne-grid,
+  .rh-financeiro .rh-parcela-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

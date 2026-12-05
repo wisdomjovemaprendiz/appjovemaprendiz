@@ -7,6 +7,8 @@ export type AuditoriaItem = {
   entity_type: string | null;
   entity_id: string | null;
   usuario_nome: string | null;
+  usuario_email: string | null;
+  usuario_id: string | null;
   motivo: string | null;
   valor_anterior: unknown;
   valor_novo: unknown;
@@ -26,50 +28,21 @@ export type AuditoriaStats = {
   criticas: number;
 };
 
-function getString(value: unknown, fallback = "") {
-  if (value === null || value === undefined || String(value).trim() === "") {
-    return fallback;
-  }
-
-  return String(value);
+function str(value: unknown): string | null {
+  if (value === null || value === undefined) return null;
+  return String(value).trim() || null;
 }
 
-function getDateValue(item: Record<string, unknown>) {
-  return getString(
-    item.created_at ||
-      item.criado_em ||
-      item.data_hora ||
-      item.timestamp ||
-      item.inserted_at,
-    ""
-  );
+function dayKey(value: string | Date) {
+  const date = new Date(value);
+  if (!Number.isFinite(date.getTime())) return "";
+  return date.toLocaleDateString("sv-SE", {
+    timeZone: "America/Bahia",
+  });
 }
 
-function isToday(dateString: string | null) {
-  if (!dateString) return false;
-
-  const date = new Date(dateString);
-  const today = new Date();
-
-  return (
-    date.getFullYear() === today.getFullYear() &&
-    date.getMonth() === today.getMonth() &&
-    date.getDate() === today.getDate()
-  );
-}
-
-function isCriticalAction(action: string) {
-  const normalized = action.toLowerCase();
-
-  return (
-    normalized.includes("inativ") ||
-    normalized.includes("cancel") ||
-    normalized.includes("baix") ||
-    normalized.includes("arquiv") ||
-    normalized.includes("pdf") ||
-    normalized.includes("status") ||
-    normalized.includes("financeir")
-  );
+function critical(action: string) {
+  return /inativ|cancel|baix|arquiv|pdf|status|exclu/i.test(action);
 }
 
 export async function getAuditoria(): Promise<{
@@ -79,7 +52,7 @@ export async function getAuditoria(): Promise<{
 }> {
   const supabase = getSupabaseAdminClient();
 
-  const emptyStats: AuditoriaStats = {
+  const stats: AuditoriaStats = {
     total: 0,
     hoje: 0,
     empresas: 0,
@@ -93,73 +66,111 @@ export async function getAuditoria(): Promise<{
   if (!supabase) {
     return {
       data: [],
-      stats: emptyStats,
-      errorMessage: "Supabase ainda não configurado.",
+      stats,
+      errorMessage: "Supabase não configurado.",
     };
   }
 
-  const { data, error } = await supabase
+  let result = await supabase
     .from("audit_logs")
     .select("*")
+    .order("criado_em", { ascending: false })
     .limit(700);
 
-  if (error) {
+  if (result.error && result.error.code === "42703") {
+    result = await supabase
+      .from("audit_logs")
+      .select("*")
+      .order("created_at", { ascending: false })
+      .limit(700);
+  }
+
+  if (result.error) {
     return {
       data: [],
-      stats: emptyStats,
-      errorMessage: `Erro ao carregar auditoria: ${error.message}`,
+      stats,
+      errorMessage: result.error.message,
     };
   }
 
-  const mapped = ((data ?? []) as Array<Record<string, unknown>>)
-    .map((item) => {
-      const acao = getString(item.acao || item.action, "ação não informada");
-      const date = getDateValue(item);
+  const rows = (result.data ?? []) as Record<string, unknown>[];
 
-      return {
-        id: getString(item.id),
-        acao,
-        tabela: getString(item.tabela || item.table_name, null as unknown as string),
-        entity_type: getString(item.entity_type || item.tipo_entidade, null as unknown as string),
-        entity_id: getString(item.entity_id || item.entidade_id, null as unknown as string),
-        usuario_nome: getString(item.usuario_nome || item.user_name || item.usuario, null as unknown as string),
-        motivo: getString(item.motivo || item.reason, null as unknown as string),
-        valor_anterior: item.valor_anterior || item.previous_value || null,
-        valor_novo: item.valor_novo || item.new_value || null,
-        ip_address: getString(item.ip_address, null as unknown as string),
-        user_agent: getString(item.user_agent, null as unknown as string),
-        created_at: date || null,
-      } as AuditoriaItem;
-    })
-    .sort((a, b) => {
-      const dateA = a.created_at ? new Date(a.created_at).getTime() : 0;
-      const dateB = b.created_at ? new Date(b.created_at).getTime() : 0;
-      return dateB - dateA;
-    });
-
-  const stats = mapped.reduce(
-    (acc, item) => {
-      acc.total += 1;
-
-      if (isToday(item.created_at)) acc.hoje += 1;
-
-      const area = `${item.entity_type || ""} ${item.tabela || ""}`.toLowerCase();
-
-      if (area.includes("empresa") || area.includes("compan")) acc.empresas += 1;
-      if (area.includes("estagi") || area.includes("student")) acc.estagiarios += 1;
-      if (area.includes("contrat") || area.includes("internship")) acc.contratos += 1;
-      if (area.includes("finance") || area.includes("payment") || area.includes("charge")) acc.financeiro += 1;
-      if (area.includes("document")) acc.documentos += 1;
-
-      if (isCriticalAction(item.acao)) acc.criticas += 1;
-
-      return acc;
-    },
-    { ...emptyStats }
+  const ids = Array.from(
+    new Set(
+      rows.map((row) => str(row.user_id)).filter(
+        (id): id is string => Boolean(id)
+      )
+    )
   );
 
-  return {
-    data: mapped,
-    stats,
-  };
+  const profiles = new Map<
+    string,
+    { nome: string | null; email: string | null }
+  >();
+
+  for (let offset = 0; offset < ids.length; offset += 100) {
+    const { data, error } = await supabase
+      .from("app_profiles")
+      .select("id,nome,email")
+      .in("id", ids.slice(offset, offset + 100));
+
+    if (error) {
+      console.error("[AUDITORIA] Erro ao consultar perfis:", error.message);
+      continue;
+    }
+
+    for (const profile of data ?? []) {
+      profiles.set(String(profile.id), {
+        nome: str(profile.nome),
+        email: str(profile.email),
+      });
+    }
+  }
+
+  const data: AuditoriaItem[] = rows.map((row) => {
+    const userId = str(row.user_id);
+    const profile = userId ? profiles.get(userId) : undefined;
+
+    return {
+      id: String(row.id),
+      acao: str(row.acao || row.action) || "Ação não informada",
+      tabela: str(row.tabela || row.table_name),
+      entity_type: str(row.entity_type || row.tipo_entidade),
+      entity_id: str(row.entity_id || row.entidade_id),
+      usuario_id: userId,
+      usuario_nome:
+        str(row.usuario_nome || row.user_name) ||
+        profile?.nome ||
+        str(row.user_email) ||
+        profile?.email ||
+        null,
+      usuario_email: str(row.user_email) || profile?.email || null,
+      motivo: str(row.motivo || row.reason),
+      valor_anterior: row.valor_anterior ?? row.previous_value ?? null,
+      valor_novo: row.valor_novo ?? row.new_value ?? null,
+      ip_address: str(row.ip_address || row.ip),
+      user_agent: str(row.user_agent),
+      created_at: str(
+        row.criado_em || row.created_at || row.data_hora || row.timestamp
+      ),
+    };
+  });
+
+  stats.total = data.length;
+
+  const today = dayKey(new Date());
+
+  for (const item of data) {
+    const area = `${item.entity_type || ""} ${item.tabela || ""}`;
+
+    if (item.created_at && dayKey(item.created_at) === today) stats.hoje++;
+    if (/empresa|compan/i.test(area)) stats.empresas++;
+    if (/estagi|student/i.test(area)) stats.estagiarios++;
+    if (/contrat|internship/i.test(area)) stats.contratos++;
+    if (/finance|payment|charge|carne/i.test(area)) stats.financeiro++;
+    if (/document/i.test(area)) stats.documentos++;
+    if (critical(item.acao)) stats.criticas++;
+  }
+
+  return { data, stats };
 }

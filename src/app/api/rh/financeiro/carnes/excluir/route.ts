@@ -1,3 +1,4 @@
+import { registrarAuditoria } from "@/lib/audit/server";
 import { getSupabaseAdminClient } from "@/lib/supabase/server";
 import { revalidatePath } from "next/cache";
 import { NextResponse } from "next/server";
@@ -157,7 +158,7 @@ export async function POST(request: Request) {
       );
     }
 
-    await supabase.from("audit_logs").insert({
+    await registrarAuditoria(supabase, {
       acao: "excluiu_carne_da_lista",
       tabela: "payment_booklets",
       entity_type: "financeiro",

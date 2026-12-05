@@ -1,3 +1,4 @@
+import "@/styles/rh-administracao.css";
 export const revalidate = 0;
 export const dynamic = "force-dynamic";
 import { PageHeader } from "@/components/layout/RhShell";
@@ -23,7 +24,9 @@ export default async function AuditoriaPage() {
         </section>
       ) : null}
 
-      <AuditoriaWorkspace logs={logs} stats={stats} />
+      <div className="rh-admin-scope rh-auditoria">
+<AuditoriaWorkspace logs={logs} stats={stats} />
+</div>
     </>
   );
 }

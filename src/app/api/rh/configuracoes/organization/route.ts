@@ -1,3 +1,4 @@
+import { registrarAuditoria } from "@/lib/audit/server";
 import { NextResponse } from "next/server";
 import { getSupabaseAdminClient } from "@/lib/supabase/server";
 import { getCurrentProfile } from "@/lib/supabase/server-auth";
@@ -108,7 +109,7 @@ export async function POST(request: Request) {
     );
   }
 
-  await supabase.from("audit_logs").insert({
+  await registrarAuditoria(supabase, {
     acao: "atualizou_configuracoes_wisdom",
     tabela: "rh_organization_settings",
     entity_type: "configuracoes",

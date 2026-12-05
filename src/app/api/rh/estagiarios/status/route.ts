@@ -1,3 +1,4 @@
+import { registrarAuditoria } from "@/lib/audit/server";
 import { NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
 import { getSupabaseAdminClient } from "@/lib/supabase/server";
@@ -186,7 +187,7 @@ export async function POST(request: Request) {
       );
     }
 
-    await supabase.from("audit_logs").insert({
+    await registrarAuditoria(supabase, {
       acao: status === "inativo" ? "inativou_estagiario" : "reativou_estagiario",
       tabela: "students",
       entity_type: "estagiario",

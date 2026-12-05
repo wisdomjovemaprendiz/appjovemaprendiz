@@ -1,3 +1,4 @@
+import { registrarAuditoria } from "@/lib/audit/server";
 import { NextResponse } from "next/server";
 import { getSupabaseAdminClient } from "@/lib/supabase/server";
 import { getCurrentProfile } from "@/lib/supabase/server-auth";
@@ -208,7 +209,7 @@ async function writeAuditLog(
   ];
 
   for (const attempt of attempts) {
-    const { error } = await supabase.from("audit_logs").insert(attempt as any);
+    const { error } = await registrarAuditoria(supabase, attempt as any);
     if (!error) return;
   }
 }

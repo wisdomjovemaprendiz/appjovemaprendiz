@@ -16,6 +16,12 @@ import {
   WalletCards,
 } from "lucide-react";
 import { useMemo, useState, type ReactNode } from "react";
+import {
+  correspondeEmpresa,
+  nomeEmpresaEstagiario,
+  normalizarFiltro,
+  type EmpresaFiltro,
+} from "@/lib/rh/filtros-estagiarios";
 
 type Tab =
   | "geral"
@@ -97,6 +103,10 @@ function getNumber(row: RelatorioRow | null | undefined, keys: string[], fallbac
 
 function formatDate(value: string | null | undefined) {
   if (!value) return "";
+
+  if (/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    return value.split("-").reverse().join("/");
+  }
 
   const date = new Date(String(value));
 
@@ -240,10 +250,17 @@ function statusPill(status: string) {
 }
 
 function csvEscape(value: unknown) {
-  const text = String(value ?? "").replace(/"/g, '""');
+  let text = String(value ?? "");
+
+  // Prevent spreadsheet formula execution in text fields.
+  if (/^[\s\u0000-\u001f]*[=+\-@]/.test(text)) {
+    text = "'" + text;
+  }
+
+  text = text.replace(/"/g, '""');
+
   return `"${text}"`;
 }
-
 function downloadCsv(filename: string, headers: string[], rows: Array<Array<unknown>>) {
   const csv = [
     headers.map(csvEscape).join(";"),
@@ -310,18 +327,18 @@ function MetricCard({
   }[tone];
 
   return (
-    <div className="rounded-3xl bg-white p-5 shadow-sm report-card">
+    <div className="min-w-0 rounded-2xl border border-slate-100 bg-white p-4 shadow-sm report-card">
       <div className="flex items-center justify-between gap-4">
         <div>
           <p className="text-xs font-black uppercase tracking-[0.14em] text-slate-400">
             {label}
           </p>
-          <p className="mt-2 text-3xl font-black text-blue-950">
+          <p className="mt-2 break-words text-2xl font-black text-blue-950">
             {value}
           </p>
         </div>
 
-        <div className={`flex h-12 w-12 items-center justify-center rounded-2xl ${toneClass}`}>
+        <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${toneClass}`}>
           {icon}
         </div>
       </div>
@@ -339,20 +356,20 @@ function ReportTable({
   emptyText: string;
 }) {
   return (
-    <div className="overflow-hidden rounded-3xl bg-white shadow-sm report-table-card">
-      <div className="overflow-x-auto">
-        <table className="min-w-[1080px] w-full text-left report-table">
+    <div className="min-w-0 rounded-2xl border border-slate-200 bg-white report-table-card">
+      <div className="report-table-viewport min-w-0">
+        <table className="w-full text-left report-table">
           <thead className="bg-slate-50 text-xs font-black uppercase tracking-[0.12em] text-slate-500">
             <tr>
               {columns.map((column) => (
-                <th key={column.label} className={`px-5 py-4 ${column.className || ""}`}>
+                <th key={column.label} className={`px-3 py-3 ${column.className || ""}`}>
                   {column.label}
                 </th>
               ))}
             </tr>
           </thead>
 
-          <tbody className="divide-y divide-slate-100 text-sm">
+          <tbody className="divide-y divide-slate-100 text-xs">
             {rows.length === 0 ? (
               <tr>
                 <td colSpan={columns.length} className="px-5 py-12 text-center font-black text-slate-500">
@@ -363,7 +380,11 @@ function ReportTable({
               rows.map((row, index) => (
                 <tr key={String(row.id ?? index)}>
                   {columns.map((column) => (
-                    <td key={column.label} className={`px-5 py-4 align-top ${column.className || ""}`}>
+                    <td
+                      key={column.label}
+                      data-label={column.label}
+                      className={`px-3 py-3 align-top ${column.className || ""}`}
+                    >
                       {column.render(row)}
                     </td>
                   ))}
@@ -380,6 +401,103 @@ function ReportTable({
 function PrintStyles() {
   return (
     <style>{`
+      .report-filter-grid {
+        grid-template-columns:
+          repeat(auto-fit, minmax(min(100%, 180px), 1fr));
+      }
+
+      .report-table-card {
+        container-type: inline-size;
+      }
+
+      @media screen {
+        .report-table {
+          width: 100%;
+          table-layout: fixed;
+          border-collapse: collapse;
+        }
+
+        .report-table th {
+          font-size: 11px;
+          letter-spacing: 0.04em;
+          overflow-wrap: anywhere;
+        }
+
+        .report-table td {
+          overflow-wrap: anywhere;
+          line-height: 1.5;
+        }
+
+        .report-table th:first-child {
+          width: 23%;
+        }
+
+        .report-table tbody tr:hover {
+          background-color: #f8fafc;
+        }
+
+        .report-table td[data-label="CNPJ"] {
+          white-space: nowrap;
+          font-variant-numeric: tabular-nums;
+        }
+
+        .report-table td[data-label="CNPJ"] {
+          font-size: 11px;
+        }
+
+        .report-table:has(td[data-label="CNPJ"])
+        th:nth-child(2) {
+          width: 140px;
+        }
+
+        @container (max-width: 820px) {
+          .report-table,
+          .report-table tbody {
+            display: block;
+            width: 100%;
+          }
+
+          .report-table thead {
+            display: none;
+          }
+
+          .report-table tr {
+            display: grid;
+            grid-template-columns:
+              repeat(2, minmax(0, 1fr));
+            gap: 8px 12px;
+            padding: 12px;
+            border-bottom: 1px solid #e2e8f0;
+          }
+
+          .report-table td {
+            display: block;
+            min-width: 0;
+            padding: 4px;
+          }
+
+          .report-table td:first-child {
+            grid-column: 1 / -1;
+          }
+
+          .report-table td[data-label]::before {
+            content: attr(data-label);
+            display: block;
+            margin-bottom: 4px;
+            color: #64748b;
+            font-size: 10px;
+            font-weight: 700;
+            text-transform: uppercase;
+          }
+        }
+
+        @container (max-width: 360px) {
+          .report-table tr {
+            grid-template-columns: minmax(0, 1fr);
+          }
+        }
+      }
+
       .print-only {
         display: none;
       }
@@ -418,7 +536,104 @@ function PrintStyles() {
           display: none !important;
         }
 
-        .print-only {
+        .report-filter-grid {
+        grid-template-columns:
+          repeat(auto-fit, minmax(min(100%, 180px), 1fr));
+      }
+
+      .report-table-card {
+        container-type: inline-size;
+      }
+
+      @media screen {
+        .report-table {
+          width: 100%;
+          table-layout: fixed;
+          border-collapse: collapse;
+        }
+
+        .report-table th {
+          font-size: 11px;
+          letter-spacing: 0.04em;
+          overflow-wrap: anywhere;
+        }
+
+        .report-table td {
+          overflow-wrap: anywhere;
+          line-height: 1.5;
+        }
+
+        .report-table th:first-child {
+          width: 23%;
+        }
+
+        .report-table tbody tr:hover {
+          background-color: #f8fafc;
+        }
+
+        .report-table td[data-label="CNPJ"] {
+          white-space: nowrap;
+          font-variant-numeric: tabular-nums;
+        }
+
+        .report-table td[data-label="CNPJ"] {
+          font-size: 11px;
+        }
+
+        .report-table:has(td[data-label="CNPJ"])
+        th:nth-child(2) {
+          width: 140px;
+        }
+
+        @container (max-width: 820px) {
+          .report-table,
+          .report-table tbody {
+            display: block;
+            width: 100%;
+          }
+
+          .report-table thead {
+            display: none;
+          }
+
+          .report-table tr {
+            display: grid;
+            grid-template-columns:
+              repeat(2, minmax(0, 1fr));
+            gap: 8px 12px;
+            padding: 12px;
+            border-bottom: 1px solid #e2e8f0;
+          }
+
+          .report-table td {
+            display: block;
+            min-width: 0;
+            padding: 4px;
+          }
+
+          .report-table td:first-child {
+            grid-column: 1 / -1;
+          }
+
+          .report-table td[data-label]::before {
+            content: attr(data-label);
+            display: block;
+            margin-bottom: 4px;
+            color: #64748b;
+            font-size: 10px;
+            font-weight: 700;
+            text-transform: uppercase;
+          }
+        }
+
+        @container (max-width: 360px) {
+          .report-table tr {
+            grid-template-columns: minmax(0, 1fr);
+          }
+        }
+      }
+
+      .print-only {
           display: block !important;
         }
 
@@ -460,8 +675,25 @@ function PrintStyles() {
           border-collapse: collapse !important;
         }
 
+        .report-table-card {
+          container-type: normal !important;
+        }
+
+        .report-table-viewport {
+          overflow: visible !important;
+        }
+
+        .report-table {
+          display: table !important;
+          table-layout: auto !important;
+        }
+
         .report-table thead {
           display: table-header-group;
+        }
+
+        .report-table td {
+          overflow-wrap: anywhere;
         }
 
         .report-table th {
@@ -508,14 +740,14 @@ function SelectFilter({
   placeholder?: string;
 }) {
   return (
-    <label className="grid gap-2">
+    <label className="grid min-w-0 gap-2">
       <span className="text-xs font-black uppercase tracking-[0.12em] text-slate-500">
         {label}
       </span>
       <select
         value={value}
         onChange={(event) => onChange(event.target.value)}
-        className="h-11 rounded-xl border border-slate-200 bg-white px-3 text-sm font-bold text-blue-950 outline-none focus:border-blue-500"
+        className="h-11 w-full min-w-0 rounded-xl border border-slate-200 bg-white px-3 text-sm font-bold text-blue-950 outline-none focus:border-blue-500"
       >
         <option value="">{placeholder}</option>
         {options.map((item) => (
@@ -538,7 +770,7 @@ function DateFilter({
   onChange: (value: string) => void;
 }) {
   return (
-    <label className="grid gap-2">
+    <label className="grid min-w-0 gap-2">
       <span className="text-xs font-black uppercase tracking-[0.12em] text-slate-500">
         {label}
       </span>
@@ -546,7 +778,7 @@ function DateFilter({
         type="date"
         value={value}
         onChange={(event) => onChange(event.target.value)}
-        className="h-11 rounded-xl border border-slate-200 bg-white px-3 text-sm font-bold text-blue-950 outline-none focus:border-blue-500"
+        className="h-11 w-full min-w-0 rounded-xl border border-slate-200 bg-white px-3 text-sm font-bold text-blue-950 outline-none focus:border-blue-500"
       />
     </label>
   );
@@ -601,6 +833,32 @@ export function RelatoriosWorkspace({ data }: { data: RelatoriosData }) {
     const student = studentsMap.get(studentId);
 
     return getValue(student, ["nome"], "Estagiário não localizado");
+  }
+
+  const empresasFiltro = useMemo<EmpresaFiltro[]>(
+    () => data.companies
+      .map((row) => ({
+        id: getValue(row, ["id"]),
+        nome_fantasia: getValue(row, ["nome_fantasia"]) || null,
+        razao_social: getValue(row, ["razao_social"]) || null,
+      }))
+      .filter((row) => Boolean(row.id)),
+    [data.companies]
+  );
+
+  function vinculoEstagiario(row: RelatorioRow) {
+    return {
+      empresa_id: getValue(row, ["empresa_id"]) || null,
+      empresa_atual: getValue(row, ["empresa_atual"]) || null,
+      loja_trabalho: getValue(row, ["loja_trabalho"]) || null,
+    };
+  }
+
+  function empresaDoEstagiario(row: RelatorioRow) {
+    return nomeEmpresaEstagiario(
+      vinculoEstagiario(row),
+      empresasFiltro
+    );
   }
 
   const companyOptions = useMemo(() => {
@@ -686,6 +944,10 @@ export function RelatoriosWorkspace({ data }: { data: RelatoriosData }) {
 
   const filteredCompanies = useMemo(() => {
     return data.companies.filter((row) => {
+      if (
+        filters.companyId &&
+        getValue(row, ["id"]) !== filters.companyId
+      ) return false;
       if (!rowMatches(row, filters.search)) return false;
 
       const status = getValue(row, ["status"], "ativo");
@@ -702,23 +964,50 @@ export function RelatoriosWorkspace({ data }: { data: RelatoriosData }) {
 
   const filteredStudents = useMemo(() => {
     return data.students.filter((row) => {
+      if (
+        !correspondeEmpresa(
+          vinculoEstagiario(row),
+          empresasFiltro,
+          filters.companyId
+        )
+      ) return false;
       if (!rowMatches(row, filters.search)) return false;
 
       const status = getValue(row, ["status"], "ativo");
       const seguroDate = getValue(row, ["data_vencimento_seguro", "vencimento_seguro"]);
 
       if (filters.status && status !== filters.status) return false;
-      if (filters.school && getValue(row, ["escola"]) !== filters.school) return false;
-      if (filters.grade && getValue(row, ["serie_ano"]) !== filters.grade) return false;
-      if (filters.shift && getValue(row, ["turno"]) !== filters.shift) return false;
+      if (
+        filters.school &&
+        normalizarFiltro(getValue(row, ["escola"])) !==
+          normalizarFiltro(filters.school)
+      ) return false;
+      if (
+        filters.grade &&
+        normalizarFiltro(getValue(row, ["serie_ano"])) !==
+          normalizarFiltro(filters.grade)
+      ) return false;
+      if (
+        filters.shift &&
+        normalizarFiltro(getValue(row, ["turno"])) !==
+          normalizarFiltro(filters.shift)
+      ) return false;
 
-      if (filters.dateMode === "seguro_vencido" && !isOverdue(seguroDate, status)) return false;
+      if (
+        filters.dateMode === "seguro_vencido" &&
+        !isOverdue(seguroDate)
+      ) return false;
+
+      if (
+        filters.dateMode === "seguro_regular" &&
+        (daysFromToday(seguroDate) ?? -1) <= 30
+      ) return false;
       if (filters.dateMode === "seguro_30" && !isNextDays(seguroDate, 30)) return false;
       if (filters.dateMode === "sem_seguro" && seguroDate) return false;
 
       return true;
     });
-  }, [data.students, filters]);
+  }, [data.students, filters, empresasFiltro]);
 
   const filteredContracts = useMemo(() => {
     return data.contracts.filter((row) => {
@@ -854,6 +1143,16 @@ export function RelatoriosWorkspace({ data }: { data: RelatoriosData }) {
           ),
           csv: (row) => getValue(row, ["nome"]),
         },
+        {
+          label: "Empresa",
+          render: (row) => (
+            <span className="text-xs font-medium text-blue-950">
+              {empresaDoEstagiario(row)}
+            </span>
+          ),
+          csv: (row) => empresaDoEstagiario(row),
+        },
+
         { label: "Telefone", render: (row) => getValue(row, ["telefone"], "Não informado"), csv: (row) => getValue(row, ["telefone"]) },
         { label: "Escola", render: (row) => getValue(row, ["escola"], "Não informado"), csv: (row) => getValue(row, ["escola"]) },
         { label: "Série/Turno", render: (row) => `${getValue(row, ["serie_ano"], "-")} • ${getValue(row, ["turno"], "-")}`, csv: (row) => `${getValue(row, ["serie_ano"])} ${getValue(row, ["turno"])}` },
@@ -909,7 +1208,7 @@ export function RelatoriosWorkspace({ data }: { data: RelatoriosData }) {
     }
 
     return [];
-  }, [tab, companiesMap, studentsMap]);
+  }, [tab, companiesMap, studentsMap, empresasFiltro]);
 
   const tabs: Array<{ id: Tab; label: string; icon: ReactNode }> = [
     { id: "geral", label: "Visão geral", icon: <CalendarClock className="h-4 w-4" /> },
@@ -927,11 +1226,36 @@ export function RelatoriosWorkspace({ data }: { data: RelatoriosData }) {
 
     if (filters.search) items.push(`Busca: ${filters.search}`);
     if (filters.status) items.push(`Status: ${filters.status}`);
-    if (filters.companyId) items.push(`Empresa: ${companyName(filters.companyId)}`);
+    if (filters.companyId) {
+      items.push(
+        filters.companyId === "__sem_vinculo"
+          ? "Empresa: Sem vinculo identificado"
+          : `Empresa: ${companyName(filters.companyId)}`
+      );
+    }
     if (filters.studentId) items.push(`Estagiário: ${studentName(filters.studentId)}`);
     if (filters.dateFrom) items.push(`De: ${formatDate(filters.dateFrom)}`);
     if (filters.dateTo) items.push(`Até: ${formatDate(filters.dateTo)}`);
-    if (filters.dateMode) items.push(`Filtro especial: ${filters.dateMode}`);
+    if (filters.dateMode) {
+      const descriptions: Record<string, string> = {
+        seguro_regular: "Seguro regular",
+        seguro_vencido: "Seguro vencido",
+        seguro_30: "Seguro vencendo em ate 30 dias",
+        sem_seguro: "Sem seguro informado",
+        vencidos: "Vencidos",
+        vencem_30: "Vencem em ate 30 dias",
+        vencem_7: "Vencem em ate 7 dias",
+        sem_anexo: "Sem anexo",
+        em_aberto: "Em aberto",
+        sem_comprovante: "Sem comprovante",
+      };
+
+      items.push(
+        `Filtro especial: ${
+          descriptions[filters.dateMode] || filters.dateMode
+        }`
+      );
+    }
     if (filters.school) items.push(`Escola: ${filters.school}`);
     if (filters.grade) items.push(`Série/Ano: ${filters.grade}`);
     if (filters.shift) items.push(`Turno: ${filters.shift}`);
@@ -965,8 +1289,8 @@ export function RelatoriosWorkspace({ data }: { data: RelatoriosData }) {
 
     return (
       <div className="grid gap-4">
-        <div className="grid gap-4 xl:grid-cols-[1.3fr_repeat(4,minmax(150px,1fr))]">
-          <label className="grid gap-2">
+        <div className="report-filter-grid grid min-w-0 gap-3">
+          <label className="grid min-w-0 gap-2">
             <span className="text-xs font-black uppercase tracking-[0.12em] text-slate-500">
               Pesquisar
             </span>
@@ -983,6 +1307,13 @@ export function RelatoriosWorkspace({ data }: { data: RelatoriosData }) {
 
           {tab === "empresas" ? (
             <>
+              <SelectFilter
+                label="Empresa"
+                value={filters.companyId}
+                onChange={(value) => updateFilter("companyId", value)}
+                options={companyOptions}
+              />
+
               <SelectFilter
                 label="Status"
                 value={filters.status}
@@ -1015,6 +1346,19 @@ export function RelatoriosWorkspace({ data }: { data: RelatoriosData }) {
           {tab === "estagiarios" ? (
             <>
               <SelectFilter
+                label="Empresa"
+                value={filters.companyId}
+                onChange={(value) => updateFilter("companyId", value)}
+                options={[
+                  ...companyOptions,
+                  {
+                    value: "__sem_vinculo",
+                    label: "Sem vinculo identificado",
+                  },
+                ]}
+              />
+
+              <SelectFilter
                 label="Status"
                 value={filters.status}
                 onChange={(value) => updateFilter("status", value)}
@@ -1039,10 +1383,18 @@ export function RelatoriosWorkspace({ data }: { data: RelatoriosData }) {
               />
 
               <SelectFilter
-                label="Turno/Seguro"
+                label="Turno escolar"
+                value={filters.shift}
+                onChange={(value) => updateFilter("shift", value)}
+                options={shiftOptions}
+              />
+
+              <SelectFilter
+                label="Seguro"
                 value={filters.dateMode}
                 onChange={(value) => updateFilter("dateMode", value)}
                 options={[
+                  { value: "seguro_regular", label: "Seguro regular" },
                   { value: "seguro_vencido", label: "Seguro vencido" },
                   { value: "seguro_30", label: "Seguro vencendo em 30 dias" },
                   { value: "sem_seguro", label: "Sem seguro informado" },
@@ -1184,7 +1536,7 @@ export function RelatoriosWorkspace({ data }: { data: RelatoriosData }) {
               <button
                 type="button"
                 onClick={clearFilters}
-                className="h-11 rounded-xl border border-slate-200 bg-white px-5 text-sm font-black text-slate-600 hover:bg-slate-50"
+                className="h-11 w-full min-w-0 rounded-xl border border-slate-200 bg-white px-5 text-sm font-black text-slate-600 hover:bg-slate-50"
               >
                 Limpar filtros
               </button>
@@ -1199,7 +1551,7 @@ export function RelatoriosWorkspace({ data }: { data: RelatoriosData }) {
             <button
               type="button"
               onClick={clearFilters}
-              className="h-11 rounded-xl border border-slate-200 bg-white px-5 text-sm font-black text-slate-600 hover:bg-slate-50"
+              className="h-11 w-full min-w-0 rounded-xl border border-slate-200 bg-white px-5 text-sm font-black text-slate-600 hover:bg-slate-50"
             >
               Limpar filtros
             </button>
@@ -1214,7 +1566,7 @@ export function RelatoriosWorkspace({ data }: { data: RelatoriosData }) {
   }
 
   return (
-    <section className="report-print-area mx-auto max-w-7xl px-6 py-8">
+    <section className="report-print-area mx-auto w-full min-w-0 max-w-[1600px] px-3 py-6 sm:px-5">
       <PrintStyles />
 
       {data.errors.length > 0 ? (
@@ -1223,7 +1575,7 @@ export function RelatoriosWorkspace({ data }: { data: RelatoriosData }) {
         </div>
       ) : null}
 
-      <div className="no-print mb-6 grid gap-4 md:grid-cols-4">
+      <div className="no-print mb-5 grid grid-cols-2 gap-3 md:grid-cols-4">
         <MetricCard
           label="Empresas ativas"
           value={stats.empresasAtivas}
@@ -1275,7 +1627,7 @@ export function RelatoriosWorkspace({ data }: { data: RelatoriosData }) {
         </div>
       </div>
 
-      <div className="no-print mb-6 rounded-3xl bg-white p-5 shadow-sm">
+      <div className="no-print mb-5 min-w-0 rounded-2xl border border-slate-100 bg-white p-4 shadow-sm">
         <div className="mb-5 flex flex-col gap-3 xl:flex-row xl:items-start xl:justify-between">
           <div>
             <h2 className="text-xl font-black text-blue-950">
@@ -1303,7 +1655,7 @@ export function RelatoriosWorkspace({ data }: { data: RelatoriosData }) {
               onClick={() => window.print()}
               className="btn-wisdom-red inline-flex h-11 items-center justify-center gap-2 rounded-xl px-5 text-sm font-black"
             >
-              <Printer className="h-4 w-4" />
+              <Printer className="h-4 w-4" style={{ color: "#ffffff", stroke: "#ffffff" }} />
               Imprimir relatório
             </button>
           </div>

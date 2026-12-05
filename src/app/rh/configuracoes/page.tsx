@@ -1,3 +1,4 @@
+import "@/styles/rh-administracao.css";
 export const revalidate = 0;
 export const dynamic = "force-dynamic";
 import { PageHeader } from "@/components/layout/RhShell";
@@ -23,10 +24,12 @@ export default async function ConfiguracoesPage() {
         </section>
       ) : null}
 
-      <ConfiguracoesWorkspace
+      <div className="rh-admin-scope rh-configuracoes">
+<ConfiguracoesWorkspace
         organization={data.organization}
         catalogItems={data.catalogItems}
       />
+</div>
     </>
   );
 }

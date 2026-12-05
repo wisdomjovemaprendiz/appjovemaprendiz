@@ -3,9 +3,16 @@ export const dynamic = "force-dynamic";
 import { PageHeader } from "@/components/layout/RhShell";
 import { EmpresasWorkspace } from "@/features/empresas/EmpresasWorkspace";
 import { getEmpresas } from "@/data/rh/empresas.data";
+import { getEstagiarios } from "@/data/rh/estagiarios.data";
 
 export default async function EmpresasPage() {
-  const { data: empresas, errorMessage } = await getEmpresas();
+  const [
+    { data: empresas, errorMessage },
+    estudantesResult,
+  ] = await Promise.all([
+    getEmpresas(),
+    getEstagiarios(),
+  ]);
 
   return (
     <>
@@ -23,7 +30,11 @@ export default async function EmpresasPage() {
         </section>
       ) : null}
 
-      <EmpresasWorkspace empresas={empresas} />
+      <EmpresasWorkspace
+        empresas={empresas}
+        estagiarios={estudantesResult.data}
+        estagiariosError={estudantesResult.errorMessage}
+      />
     </>
   );
 }

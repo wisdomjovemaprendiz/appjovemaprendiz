@@ -1,5 +1,7 @@
 "use server";
 
+
+import { registrarAuditoria } from "@/lib/audit/server";
 import { revalidatePath } from "next/cache";
 import { contratoSchema, type ContratoFormData } from "@/schemas/rh.schemas";
 import { getSupabaseAdminClient, supabaseConfigMissingMessage } from "@/lib/supabase/server";
@@ -131,7 +133,7 @@ export async function createContratoAction(input: ContratoFormData): Promise<Act
 
   const pendencias = await syncContratoPendencias(contrato.id, payload);
 
-  await supabase.from("audit_logs").insert({
+  await registrarAuditoria(supabase, {
     acao: "criou_contrato",
     tabela: "internship_contracts",
     entity_type: "contrato",
@@ -186,7 +188,7 @@ export async function alterarStatusContratoAction(formData: FormData) {
 
   await supabase.from("internship_contracts").update(payload).eq("id", id);
 
-  await supabase.from("audit_logs").insert({
+  await registrarAuditoria(supabase, {
     acao: "alterou_status_contrato",
     tabela: "internship_contracts",
     entity_type: "contrato",

@@ -1,3 +1,4 @@
+import "@/styles/rh-administracao.css";
 export const revalidate = 0;
 export const dynamic = "force-dynamic";
 import { PageHeader } from "@/components/layout/RhShell";
@@ -23,11 +24,13 @@ export default async function UsuariosPage() {
         </section>
       ) : null}
 
-      <UsuariosWorkspace
+      <div className="rh-admin-scope rh-usuarios">
+<UsuariosWorkspace
         usuarios={usuarios}
         empresas={empresas}
         estagiarios={estagiarios}
       />
+</div>
     </>
   );
 }

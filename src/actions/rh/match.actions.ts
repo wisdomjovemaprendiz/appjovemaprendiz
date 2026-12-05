@@ -1,5 +1,7 @@
 "use server";
 
+
+import { registrarAuditoria } from "@/lib/audit/server";
 import { revalidatePath } from "next/cache";
 import { getSupabaseAdminClient, supabaseConfigMissingMessage } from "@/lib/supabase/server";
 import type { ActionResult } from "./action-utils";
@@ -54,7 +56,7 @@ export async function registrarDecisaoMatchAction(formData: FormData): Promise<A
     };
   }
 
-  await supabase.from("audit_logs").insert({
+  await registrarAuditoria(supabase, {
     acao: "registrou_decisao_match",
     tabela: "match_decisions",
     entity_type: "match",

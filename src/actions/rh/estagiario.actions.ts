@@ -1,5 +1,7 @@
-﻿"use server";
+"use server";
 
+
+import { registrarAuditoria } from "@/lib/audit/server";
 import { revalidatePath } from "next/cache";
 import { estagiarioSchema, type EstagiarioFormData } from "@/schemas/rh.schemas";
 import { getSupabaseAdminClient, supabaseConfigMissingMessage } from "@/lib/supabase/server";
@@ -161,7 +163,7 @@ export async function createEstagiarioAction(input: EstagiarioFormData): Promise
   const skills = await syncEstagiarioSkills(estagiario.id, data);
   const pendencias = await syncEstagiarioPendencias(estagiario.id, payload);
 
-  await supabase.from("audit_logs").insert({
+  await registrarAuditoria(supabase, {
     acao: "criou_estagiario",
     tabela: "students",
     entity_type: "estagiario",
@@ -232,7 +234,7 @@ export async function updateEstagiarioAction(id: string, input: EstagiarioFormDa
   const skills = await syncEstagiarioSkills(id, data);
   const pendencias = await syncEstagiarioPendencias(id, payload);
 
-  await supabase.from("audit_logs").insert({
+  await registrarAuditoria(supabase, {
     acao: "atualizou_estagiario",
     tabela: "students",
     entity_type: "estagiario",
@@ -284,7 +286,7 @@ export async function inativarEstagiarioAction(formData: FormData) {
 
   await supabase.from("students").update(payload).eq("id", id);
 
-  await supabase.from("audit_logs").insert({
+  await registrarAuditoria(supabase, {
     acao: "inativou_estagiario",
     tabela: "students",
     entity_type: "estagiario",

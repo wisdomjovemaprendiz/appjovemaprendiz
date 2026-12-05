@@ -16,6 +16,8 @@ export type EstagiarioListItem = {
   escola_inscricao_estadual: string | null;
 endereco: string | null;
   empresa_atual: string | null;
+  empresa_id: string | null;
+  loja_trabalho: string | null;
   funcao: string | null;
   valor_bolsa: number | null;
   data_vencimento_seguro: string | null;
@@ -51,6 +53,8 @@ function normalizeStudent(row: Record<string, unknown>): EstagiarioListItem {
     escola_inscricao_estadual: (row.escola_inscricao_estadual as string | null) ?? null,
 endereco: (row.endereco as string | null) ?? null,
     empresa_atual: (row.empresa_atual as string | null) ?? null,
+    empresa_id: (row.empresa_id as string | null) ?? null,
+    loja_trabalho: (row.loja_trabalho as string | null) ?? null,
     funcao: (row.funcao as string | null) ?? null,
     valor_bolsa: row.valor_bolsa === null || row.valor_bolsa === undefined ? null : Number(row.valor_bolsa),
     data_vencimento_seguro: (row.data_vencimento_seguro as string | null) ?? null,

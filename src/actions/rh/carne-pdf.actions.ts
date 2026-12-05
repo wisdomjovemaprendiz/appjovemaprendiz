@@ -1,5 +1,7 @@
 "use server";
 
+
+import { registrarAuditoria } from "@/lib/audit/server";
 import { revalidatePath } from "next/cache";
 import { getSupabaseAdminClient, supabaseConfigMissingMessage } from "@/lib/supabase/server";
 import type { ActionResult } from "./action-utils";
@@ -65,7 +67,7 @@ export async function registrarPdfCarneAction(formData: FormData): Promise<Actio
     .eq("id", carneId)
     .maybeSingle();
 
-  await supabase.from("audit_logs").insert({
+  await registrarAuditoria(supabase, {
     acao: "gerou_pdf_carne",
     tabela: "generated_pdfs",
     entity_type: "carne",

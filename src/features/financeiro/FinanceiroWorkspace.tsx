@@ -1,5 +1,9 @@
 "use client";
 
+import "@/styles/rh-operacional.css";
+import "@/styles/rh-financeiro-match.css";
+
+
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
@@ -102,7 +106,7 @@ function MetricCard({
   helper?: string;
 }) {
   return (
-    <div className="rounded-3xl bg-white p-5 shadow-sm">
+    <div className="min-w-0 rounded-2xl border border-slate-100 bg-white p-4 shadow-sm">
       <div className="mb-3 text-blue-700">{icon}</div>
       <p className="text-sm font-black text-slate-500">{label}</p>
       <p className="mt-2 text-2xl font-black text-blue-950">{value}</p>
@@ -132,7 +136,7 @@ function TableShell({
   children: ReactNode;
 }) {
   return (
-    <section className="rounded-3xl bg-white p-6 shadow-sm">
+    <section className="w-full min-w-0 rounded-2xl border border-slate-100 bg-white p-3 shadow-sm sm:p-4">
       <div className="mb-5">
         <h2 className="text-2xl font-black text-blue-950">{title}</h2>
         <p className="mt-1 text-sm font-semibold text-slate-500">
@@ -171,8 +175,8 @@ function CarnesTable({
   }
 
   return (
-    <div className="rounded-2xl border border-slate-100 bg-white">
-      <div className="grid grid-cols-[minmax(190px,1.35fr)_minmax(150px,1fr)_70px_105px_110px_95px_240px] items-center gap-3 border-b border-slate-100 px-4 py-3 text-[10px] font-black uppercase tracking-wide text-slate-500">
+    <div className="rh-financial-list rounded-2xl border border-slate-100 bg-white">
+      <div className="grid rh-carne-grid items-center gap-3 border-b border-slate-100 px-4 py-3 text-[10px] font-black uppercase tracking-wide text-slate-500">
         <span>Empresa</span>
         <span>Carnê</span>
         <span className="text-center">Parc.</span>
@@ -186,10 +190,10 @@ function CarnesTable({
         {carnes.map((carne) => (
           <div
             key={carne.id}
-            className="grid grid-cols-[minmax(190px,1.35fr)_minmax(150px,1fr)_70px_105px_110px_95px_240px] items-center gap-3 px-4 py-3 text-[12px] transition hover:bg-slate-50"
+            className="grid rh-carne-grid items-center gap-3 px-4 py-3 text-[12px] transition hover:bg-slate-50"
           >
             <div className="min-w-0">
-              <p className="truncate font-black leading-tight text-blue-950" title={carne.company_name}>
+              <p className="break-words font-black leading-tight text-blue-950" title={carne.company_name}>
                 {carne.company_name}
               </p>
               <p className="truncate text-[10px] font-semibold leading-tight text-slate-500">
@@ -198,7 +202,7 @@ function CarnesTable({
             </div>
 
             <div className="min-w-0">
-              <p className="truncate font-bold leading-tight text-slate-800" title={carne.titulo || "Carnê"}>
+              <p className="break-words font-bold leading-tight text-slate-800" title={carne.titulo || "Carnê"}>
                 {carne.titulo || "Carnê"}
               </p>
               <p className="truncate text-[10px] font-semibold leading-tight text-slate-500">
@@ -231,8 +235,8 @@ function CarnesTable({
               </span>
             </div>
 
-            <div className="flex justify-end gap-1.5">
-              <button
+            <div className="rh-row-actions flex flex-nowrap items-center justify-end gap-[5px]">
+              <button title="Parcelas" aria-label="Parcelas"
                 type="button"
                 onClick={() => onVerParcelas(carne)}
                 className="inline-flex h-8 items-center gap-1 rounded-lg border border-blue-100 bg-white px-2.5 text-[10px] font-black text-blue-700 hover:bg-blue-50"
@@ -241,7 +245,7 @@ function CarnesTable({
                 Parcelas
               </button>
 
-              <Link
+              <Link title="PDF" aria-label="PDF"
                 href={"/rh/financeiro/carnes/" + carne.id + "/pdf"}
                 className="inline-flex h-8 items-center gap-1 rounded-lg bg-blue-700 px-2.5 text-[10px] font-black text-white hover:bg-blue-800"
               >
@@ -250,7 +254,7 @@ function CarnesTable({
               </Link>
 
               {carne.status !== "cancelado" ? (
-                <button
+                <button title="Cancelar" aria-label="Cancelar"
                   type="button"
                   onClick={() => onCancelar(carne)}
                   className="inline-flex h-8 items-center gap-1 rounded-lg border border-red-100 bg-white px-2.5 text-[10px] font-black text-red-700 hover:bg-red-50"
@@ -260,7 +264,7 @@ function CarnesTable({
                 </button>
               ) : null}
 
-              <button
+              <button title="Excluir" aria-label="Excluir"
                 type="button"
                 disabled={excluindoId === carne.id}
                 onClick={() => onExcluir(carne)}
@@ -300,8 +304,8 @@ function ParcelasTable({
   }
 
   return (
-    <div className="rounded-2xl border border-slate-100 bg-white">
-      <div className="grid grid-cols-[95px_minmax(185px,1.3fr)_70px_95px_115px_92px_105px_190px] items-center gap-3 border-b border-slate-100 px-4 py-3 text-[10px] font-black uppercase tracking-wide text-slate-500">
+    <div className="rh-financial-list rounded-2xl border border-slate-100 bg-white">
+      <div className="grid rh-parcela-grid items-center gap-3 border-b border-slate-100 px-4 py-3 text-[10px] font-black uppercase tracking-wide text-slate-500">
         <span>Controle</span>
         <span>Empresa</span>
         <span className="text-center">Parc.</span>
@@ -316,16 +320,16 @@ function ParcelasTable({
         {charges.map((charge) => (
           <div
             key={charge.id}
-            className="grid grid-cols-[95px_minmax(185px,1.3fr)_70px_95px_115px_92px_105px_190px] items-center gap-3 px-4 py-3 text-[12px] transition hover:bg-slate-50"
+            className="grid rh-parcela-grid items-center gap-3 px-4 py-3 text-[12px] transition hover:bg-slate-50"
           >
             <div className="min-w-0" title={charge.numero_controle || "Sem controle"}>
-              <p className="truncate font-black leading-tight text-blue-950">
+              <p className="break-words font-black leading-tight text-blue-950">
                 {shortControl(charge.numero_controle)}
               </p>
             </div>
 
             <div className="min-w-0">
-              <p className="truncate font-black leading-tight text-blue-950" title={charge.company_name}>
+              <p className="break-words font-black leading-tight text-blue-950" title={charge.company_name}>
                 {charge.company_name}
               </p>
               <p className="truncate text-[10px] font-semibold leading-tight text-slate-500">
@@ -360,7 +364,7 @@ function ParcelasTable({
 
             <div>
               {charge.comprovante_url ? (
-                <a
+                <a title="Abrir" aria-label="Abrir"
                   href={charge.comprovante_url}
                   target="_blank"
                   rel="noreferrer"
@@ -376,9 +380,9 @@ function ParcelasTable({
               )}
             </div>
 
-            <div className="flex justify-end gap-1">
+            <div className="rh-row-actions flex flex-nowrap items-center justify-end gap-[5px]">
               {charge.status !== "pago" && charge.status !== "cancelado" ? (
-                <button
+                <button title="Baixar" aria-label="Baixar"
                   type="button"
                   onClick={() => onBaixar(charge.numero_controle || "")}
                   className="inline-flex h-8 items-center gap-1 rounded-lg bg-green-600 px-2 text-[10px] font-black text-white hover:bg-green-700"
@@ -389,7 +393,7 @@ function ParcelasTable({
               ) : null}
 
               {charge.status === "pago" ? (
-                <button
+                <button title="Estornar" aria-label="Estornar"
                   type="button"
                   onClick={() => onEstornar(charge)}
                   className="inline-flex h-8 items-center gap-1 rounded-lg border border-yellow-100 bg-white px-2 text-[10px] font-black text-yellow-800 hover:bg-yellow-50"
@@ -400,7 +404,7 @@ function ParcelasTable({
               ) : null}
 
               {charge.status !== "pago" && charge.status !== "cancelado" ? (
-                <button
+                <button title="Editar" aria-label="Editar"
                   type="button"
                   onClick={() => onEditar(charge)}
                   className="inline-flex h-8 items-center gap-1 rounded-lg border border-blue-100 bg-white px-2 text-[10px] font-black text-blue-700 hover:bg-blue-50"
@@ -410,7 +414,7 @@ function ParcelasTable({
                 </button>
               ) : null}
 
-              <Link
+              <Link title="PDF" aria-label="PDF"
                 href={"/rh/financeiro/" + charge.id + "/pdf"}
                 className="inline-flex h-8 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2 text-[10px] font-black text-blue-950 hover:bg-slate-50"
               >
@@ -444,8 +448,8 @@ function BaixasTable({
   }
 
   return (
-    <div className="overflow-x-auto">
-      <table className="min-w-[1050px] w-full border-separate border-spacing-y-2">
+    <div className="rh-table-viewport">
+      <table className="rh-compact-table w-full border-separate border-spacing-y-2">
         <thead>
           <tr className="text-left text-xs font-black uppercase tracking-wide text-slate-500">
             <th className="px-4 py-2">Data</th>
@@ -461,27 +465,27 @@ function BaixasTable({
         <tbody>
           {baixas.map((charge) => (
             <tr key={charge.id} className="bg-slate-50">
-              <td className="rounded-l-2xl px-4 py-4 font-bold text-slate-700">
+              <td data-label="Data" className="rounded-l-2xl px-4 py-4 font-bold text-slate-700">
                 {formatDate(charge.data_pagamento)}
               </td>
-              <td className="px-4 py-4">
+              <td data-label="Empresa" className="px-4 py-4">
                 <p className="font-black text-blue-950">{charge.company_name}</p>
                 <p className="text-xs font-semibold text-slate-500">
                   {charge.company_document || "Documento não informado"}
                 </p>
               </td>
-              <td className="px-4 py-4 font-black text-blue-950">
+              <td data-label="Controle" className="px-4 py-4 font-black text-blue-950">
                 {charge.numero_controle || "Sem controle"}
               </td>
-              <td className="px-4 py-4 font-bold text-slate-700">
+              <td data-label="Valor pago" className="px-4 py-4 font-bold text-slate-700">
                 {formatCurrency(charge.valor_pago)}
               </td>
-              <td className="px-4 py-4 font-bold text-slate-700">
+              <td data-label="Forma" className="px-4 py-4 font-bold text-slate-700">
                 {charge.forma_pagamento || "Não informado"}
               </td>
-              <td className="px-4 py-4">
+              <td data-label="Comprovante" className="px-4 py-4">
                 {charge.comprovante_url ? (
-                  <a
+                  <a title="Abrir" aria-label="Abrir"
                     href={charge.comprovante_url}
                     target="_blank"
                     rel="noreferrer"
@@ -496,8 +500,8 @@ function BaixasTable({
                   </span>
                 )}
               </td>
-              <td className="rounded-r-2xl px-4 py-4 text-right">
-                <button
+              <td data-label="Ações" className="rounded-r-2xl px-4 py-4 text-right">
+                <button title="Estornar" aria-label="Estornar"
                   type="button"
                   onClick={() => onEstornar(charge)}
                   className="inline-flex items-center gap-2 rounded-xl border border-yellow-100 bg-white px-3 py-2 text-xs font-black text-yellow-800 hover:bg-yellow-50"
@@ -789,8 +793,8 @@ export function FinanceiroWorkspace({
   ];
 
   return (
-    <section className="mx-auto max-w-7xl px-6 py-8">
-      <div className="mb-8 grid gap-5 md:grid-cols-5">
+    <section className="rh-operacional rh-financeiro mx-auto w-full min-w-0 max-w-[1600px] px-3 py-6 sm:px-5">
+      <div className="rh-metric-grid mb-5 grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
         <MetricCard
           icon={<BookOpenCheck className="h-7 w-7" />}
           label="Carnês"
@@ -821,8 +825,8 @@ export function FinanceiroWorkspace({
         />
       </div>
 
-      <div className="mb-6 rounded-3xl bg-white p-4 shadow-sm">
-        <div className="flex overflow-x-auto rounded-2xl bg-slate-100 p-1">
+      <div className="mb-6 rounded-2xl border border-slate-100 bg-white p-4 shadow-sm">
+        <div className="rh-tab-grid grid gap-1 rounded-xl bg-slate-100 p-1">
           {tabs.map((item) => (
             <button
               key={item.id}
@@ -833,7 +837,7 @@ export function FinanceiroWorkspace({
                   setSelectedBooklet(null);
                 }
               }}
-              className={`inline-flex min-h-14 flex-1 shrink-0 items-center justify-center gap-2 rounded-xl px-5 py-3 text-base font-black ${
+              className={`inline-flex min-h-10 min-w-0 items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm font-bold ${
                 tab === item.id
                   ? "bg-white text-blue-950 shadow-sm"
                   : "text-slate-500 hover:text-blue-950"

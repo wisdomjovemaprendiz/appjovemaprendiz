@@ -1,5 +1,8 @@
 "use client";
 
+import "@/styles/rh-operacional.css";
+
+
 import { useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import {
@@ -71,8 +74,8 @@ function PendenciasTable({
   }
 
   return (
-    <div className="overflow-x-auto">
-      <table className="min-w-[1100px] w-full border-separate border-spacing-y-2">
+    <div className="rh-table-viewport">
+      <table className="rh-compact-table w-full border-separate border-spacing-y-2">
         <thead>
           <tr className="text-left text-xs font-black uppercase tracking-wide text-slate-500">
             <th className="px-4 py-2">Pendência</th>
@@ -88,14 +91,14 @@ function PendenciasTable({
         <tbody>
           {pendencias.map((pendencia) => (
             <tr key={pendencia.id} className="bg-slate-50">
-              <td className="rounded-l-2xl px-4 py-4">
+              <td data-label="Pendência" className="rounded-l-2xl px-4 py-4">
                 <p className="font-black text-blue-950">{pendencia.titulo}</p>
                 <p className="mt-1 max-w-[360px] text-xs font-semibold leading-5 text-slate-500">
                   {pendencia.mensagem}
                 </p>
               </td>
 
-              <td className="px-4 py-4">
+              <td data-label="Vínculo" className="px-4 py-4">
                 <p className="font-bold text-slate-700">
                   {entityLabel(pendencia.entity_type)}
                 </p>
@@ -104,33 +107,33 @@ function PendenciasTable({
                 </p>
               </td>
 
-              <td className="px-4 py-4 font-bold text-slate-700">
+              <td data-label="Campo" className="px-4 py-4 font-bold text-slate-700">
                 {pendencia.campo || "Não informado"}
               </td>
 
-              <td className="px-4 py-4">
+              <td data-label="Nível" className="px-4 py-4">
                 <StatusPill tone={nivelTone(pendencia.nivel)}>
                   {pendencia.nivel}
                 </StatusPill>
               </td>
 
-              <td className="px-4 py-4">
+              <td data-label="Status" className="px-4 py-4">
                 <StatusPill tone={statusTone(pendencia.status)}>
                   {pendencia.status}
                 </StatusPill>
               </td>
 
-              <td className="px-4 py-4 font-bold text-slate-700">
+              <td data-label="Lembrete" className="px-4 py-4 font-bold text-slate-700">
                 {formatDateTime(pendencia.lembrar_em)}
               </td>
 
-              <td className="rounded-r-2xl px-4 py-4">
+              <td data-label="Ações" className="rounded-r-2xl px-4 py-4">
                 {pendencia.status === "resolvido" || pendencia.status === "ignorado" ? (
                   <span className="block text-right text-xs font-black text-slate-400">
                     Sem ação
                   </span>
                 ) : (
-                  <div className="flex justify-end gap-2">
+                  <div className="rh-row-actions flex flex-nowrap items-center justify-end gap-[5px]">
                     <button
                       type="button"
                       onClick={() => onAction(pendencia, "resolver")}
@@ -262,8 +265,8 @@ export function PendenciasWorkspace({
       : ignorarPendenciaAction;
 
   return (
-    <section className="mx-auto max-w-7xl px-6 py-8">
-      <div className="mb-8 grid gap-5 md:grid-cols-5">
+    <section className="rh-operacional rh-pendencias mx-auto w-full min-w-0 max-w-[1600px] px-3 py-6 sm:px-5">
+      <div className="rh-metric-grid mb-5 grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
         <MetricCard
           icon={<BellRing className="h-7 w-7" />}
           label="Pendentes"
@@ -291,14 +294,14 @@ export function PendenciasWorkspace({
         />
       </div>
 
-      <div className="mb-6 rounded-3xl bg-white p-4 shadow-sm">
-        <div className="flex overflow-x-auto rounded-2xl bg-slate-100 p-1">
+      <div className="mb-6 rounded-2xl border border-slate-100 bg-white p-4 shadow-sm">
+        <div className="rh-tab-grid grid gap-1 rounded-xl bg-slate-100 p-1">
           {tabs.map((item) => (
             <button
               key={item.id}
               type="button"
               onClick={() => setTab(item.id)}
-              className={`inline-flex min-h-14 flex-1 shrink-0 items-center justify-center gap-2 rounded-xl px-5 py-3 text-base font-black ${
+              className={`inline-flex min-h-10 min-w-0 items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm font-bold ${
                 tab === item.id
                   ? "bg-white text-blue-950 shadow-sm"
                   : "text-slate-500 hover:text-blue-950"

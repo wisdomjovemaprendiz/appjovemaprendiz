@@ -1,3 +1,4 @@
+import { registrarAuditoria } from "@/lib/audit/server";
 import { NextResponse } from "next/server";
 import { getSupabaseAdminClient } from "@/lib/supabase/server";
 import { getCurrentProfile } from "@/lib/supabase/server-auth";
@@ -263,7 +264,7 @@ export async function POST(request: Request) {
     );
   }
 
-  await supabase.from("audit_logs").insert({
+  await registrarAuditoria(supabase, {
     acao: "enviou_imagem_landing",
     tabela: "landing_media",
     entity_type: "landing",
@@ -375,7 +376,7 @@ export async function PATCH(request: Request) {
     );
   }
 
-  await supabase.from("audit_logs").insert({
+  await registrarAuditoria(supabase, {
     acao: "atualizou_imagem_landing",
     tabela: "landing_media",
     entity_type: "landing",

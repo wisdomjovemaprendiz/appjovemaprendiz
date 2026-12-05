@@ -3,8 +3,20 @@ export const dynamic = "force-dynamic";
 import { PageHeader } from "@/components/layout/RhShell";
 import { EstagiariosWorkspace } from "@/features/estagiarios/EstagiariosWorkspace";
 import { getEstagiarios } from "@/data/rh/estagiarios.data";
+import { getEmpresas } from "@/data/rh/empresas.data";
 
-export default async function EstagiariosPage() {
+export default async function EstagiariosPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ empresa?: string | string[] }>;
+}) {
+  const params = await searchParams;
+
+  const empresaInicial = typeof params.empresa === "string"
+    ? params.empresa
+    : "";
+
+  const empresasResult = await getEmpresas();
   const { data: estagiarios, errorMessage } = await getEstagiarios();
 
   return (
@@ -23,7 +35,18 @@ export default async function EstagiariosPage() {
         </section>
       ) : null}
 
-      <EstagiariosWorkspace estagiarios={estagiarios} />
+            {empresasResult.errorMessage && (
+        <div className="mx-6 mt-4 rounded-xl bg-amber-50 p-4 text-sm text-amber-800">
+          Nao foi possivel carregar as empresas para os filtros.
+        </div>
+      )}
+
+      <EstagiariosWorkspace
+        key={empresaInicial}
+        estagiarios={estagiarios}
+        empresas={empresasResult.data}
+        empresaInicial={empresaInicial}
+      />
     </>
   );
 }

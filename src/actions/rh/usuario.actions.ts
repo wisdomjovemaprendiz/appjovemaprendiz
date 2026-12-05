@@ -1,5 +1,7 @@
 "use server";
 
+
+import { registrarAuditoria } from "@/lib/audit/server";
 import { revalidatePath } from "next/cache";
 import { getSupabaseAdminClient, supabaseConfigMissingMessage } from "@/lib/supabase/server";
 import { getCurrentProfile } from "@/lib/supabase/server-auth";
@@ -146,7 +148,7 @@ async function auditAction({
 
   if (!supabase) return;
 
-  await supabase.from("audit_logs").insert({
+  await registrarAuditoria(supabase, {
     acao: action,
     tabela: "app_profiles",
     entity_type: "usuario",

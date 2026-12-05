@@ -1,5 +1,7 @@
 "use server";
 
+
+import { registrarAuditoria } from "@/lib/audit/server";
 import { revalidatePath } from "next/cache";
 import { getSupabaseAdminClient, supabaseConfigMissingMessage } from "@/lib/supabase/server";
 import { emptyToNull, numberOrNull, type ActionResult } from "./action-utils";
@@ -189,7 +191,7 @@ export async function criarCarneAction(formData: FormData): Promise<ActionResult
     };
   }
 
-  await supabase.from("audit_logs").insert({
+  await registrarAuditoria(supabase, {
     acao: "criou_carne_financeiro",
     tabela: "payment_booklets",
     entity_type: "financeiro",
@@ -311,7 +313,7 @@ export async function baixarPagamentoPorControleAction(formData: FormData): Prom
     };
   }
 
-  await supabase.from("audit_logs").insert({
+  await registrarAuditoria(supabase, {
     acao: "baixou_parcela_carne",
     tabela: "financial_charges",
     entity_type: "financeiro",
@@ -431,7 +433,7 @@ export async function editarParcelaFinanceiraAction(formData: FormData): Promise
     };
   }
 
-  await supabase.from("audit_logs").insert({
+  await registrarAuditoria(supabase, {
     acao: "editou_parcela_carne",
     tabela: "financial_charges",
     entity_type: "financeiro",
@@ -516,7 +518,7 @@ export async function cancelarParcelaFinanceiraAction(formData: FormData): Promi
     };
   }
 
-  await supabase.from("audit_logs").insert({
+  await registrarAuditoria(supabase, {
     acao: "cancelou_parcela_carne",
     tabela: "financial_charges",
     entity_type: "financeiro",
@@ -619,7 +621,7 @@ export async function cancelarCarneFinanceiroAction(formData: FormData): Promise
     };
   }
 
-  await supabase.from("audit_logs").insert({
+  await registrarAuditoria(supabase, {
     acao: "cancelou_carne_financeiro",
     tabela: "payment_booklets",
     entity_type: "financeiro",
@@ -751,7 +753,7 @@ export async function excluirCarneFinanceiroAction(formData: FormData): Promise<
     };
   }
 
-  await supabase.from("audit_logs").insert({
+  await registrarAuditoria(supabase, {
     acao: "excluiu_carne_da_lista",
     tabela: "payment_booklets",
     entity_type: "financeiro",
@@ -857,7 +859,7 @@ export async function estornarBaixaFinanceiraAction(formData: FormData): Promise
     };
   }
 
-  await supabase.from("audit_logs").insert({
+  await registrarAuditoria(supabase, {
     acao: "estornou_baixa_financeira",
     tabela: "financial_charges",
     entity_type: "financeiro",

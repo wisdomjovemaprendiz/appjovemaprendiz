@@ -1,5 +1,7 @@
 "use server";
 
+
+import { registrarAuditoria } from "@/lib/audit/server";
 import { revalidatePath } from "next/cache";
 import { getSupabaseAdminClient } from "@/lib/supabase/server";
 
@@ -124,7 +126,7 @@ export async function excluirDocumentoAction(formData: FormData) {
     .maybeSingle();
 
   if (readError || !anterior) {
-    await supabase.from("audit_logs").insert({
+    await registrarAuditoria(supabase, {
       acao: "falha_excluir_documento",
       tabela: "documents",
       entity_type: "documento",
@@ -152,7 +154,7 @@ export async function excluirDocumentoAction(formData: FormData) {
     .eq("id", id);
 
   if (deleteError) {
-    await supabase.from("audit_logs").insert({
+    await registrarAuditoria(supabase, {
       acao: "falha_excluir_documento",
       tabela: "documents",
       entity_type: "documento",
@@ -169,7 +171,7 @@ export async function excluirDocumentoAction(formData: FormData) {
     return;
   }
 
-  await supabase.from("audit_logs").insert({
+  await registrarAuditoria(supabase, {
     acao: "excluiu_documento",
     tabela: "documents",
     entity_type: "documento",

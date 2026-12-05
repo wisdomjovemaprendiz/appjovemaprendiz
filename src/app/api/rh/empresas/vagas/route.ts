@@ -1,3 +1,4 @@
+import { registrarAuditoria } from "@/lib/audit/server";
 import { NextResponse } from "next/server";
 import { getSupabaseAdminClient } from "@/lib/supabase/server";
 import { getCurrentProfile } from "@/lib/supabase/server-auth";
@@ -324,7 +325,7 @@ export async function POST(request: Request) {
   const customSkills = splitCustomSkills(formData.get("custom_skills"));
   const skillRows = await replaceVacancySkills(supabase, vacancy.id, skillIds, customSkills);
 
-  await supabase.from("audit_logs").insert({
+  await registrarAuditoria(supabase, {
     acao: "criou_vaga_empresa",
     tabela: "company_vacancies",
     entity_type: "empresa",
@@ -443,7 +444,7 @@ export async function PUT(request: Request) {
   const customSkills = splitCustomSkills(formData.get("custom_skills"));
   const skillRows = await replaceVacancySkills(supabase, vacancyId, skillIds, customSkills);
 
-  await supabase.from("audit_logs").insert({
+  await registrarAuditoria(supabase, {
     acao: "editou_vaga_empresa",
     tabela: "company_vacancies",
     entity_type: "empresa",
@@ -539,7 +540,7 @@ export async function PATCH(request: Request) {
     );
   }
 
-  await supabase.from("audit_logs").insert({
+  await registrarAuditoria(supabase, {
     acao: "atualizou_status_vaga_empresa",
     tabela: "company_vacancies",
     entity_type: "empresa",
@@ -622,7 +623,7 @@ export async function DELETE(request: Request) {
     );
   }
 
-  await supabase.from("audit_logs").insert({
+  await registrarAuditoria(supabase, {
     acao: "excluiu_vaga_empresa",
     tabela: "company_vacancies",
     entity_type: "empresa",

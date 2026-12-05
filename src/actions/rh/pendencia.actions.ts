@@ -1,5 +1,7 @@
 "use server";
 
+
+import { registrarAuditoria } from "@/lib/audit/server";
 import { revalidatePath } from "next/cache";
 import { getSupabaseAdminClient, supabaseConfigMissingMessage } from "@/lib/supabase/server";
 import type { ActionResult } from "./action-utils";
@@ -53,7 +55,7 @@ async function updatePendencia({
     };
   }
 
-  await supabase.from("audit_logs").insert({
+  await registrarAuditoria(supabase, {
     acao,
     tabela: "completion_reminders",
     entity_type: "pendencia",

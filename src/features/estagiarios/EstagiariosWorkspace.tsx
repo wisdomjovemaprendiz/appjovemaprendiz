@@ -1,9 +1,21 @@
 "use client";
 
 import { Modal } from "@/components/ui/Modal";
+import styles from "./EstagiariosLayout.module.css";
+import {
+  normalizarFiltro,
+  nomeEmpresa,
+  nomeEmpresaEstagiario,
+  correspondeEmpresa,
+  opcoesDistintas,
+  type EmpresaFiltro,
+} from "@/lib/rh/filtros-estagiarios";
 import { EstagiarioForm } from "@/features/estagiarios/EstagiarioForm";
 import {
   AlertTriangle,
+  ListFilter,
+  X,
+  Building2,
   CheckCircle2,
   Edit,
   HelpCircle,
@@ -46,6 +58,8 @@ type EstagiarioItem = {
   estado?: string | null;
   cep?: string | null;
   loja_trabalho?: string | null;
+  empresa_id?: string | null;
+  empresa_atual?: string | null;
   numero_apolice?: string | null;
   seguradora?: string | null;
   observacoes?: string | null;
@@ -252,7 +266,7 @@ function IconButton({
         href={href}
         title={title}
         aria-label={title}
-        className={`inline-flex h-10 w-10 items-center justify-center rounded-xl transition ${className}`}
+        className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg transition ${className}`}
       >
         {children}
       </Link>
@@ -266,7 +280,7 @@ function IconButton({
       aria-label={title}
       onClick={onClick}
       disabled={disabled}
-      className={`inline-flex h-10 w-10 items-center justify-center rounded-xl transition disabled:cursor-not-allowed disabled:opacity-60 ${className}`}
+      className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg transition disabled:cursor-not-allowed disabled:opacity-60 ${className}`}
     >
       {children}
     </button>
@@ -286,24 +300,87 @@ function DetailItem({
         {label}
       </p>
 
-      <div className="mt-2 text-sm font-bold leading-6 text-blue-950">
+      <div className="mt-2 text-xs font-medium leading-5 text-blue-950">
         {value}
       </div>
     </div>
   );
 }
 
+type FiltrosAvancados = {
+  empresa: string;
+  escola: string;
+  serie: string;
+  turno: string;
+  seguro: string;
+  foto: string;
+};
+
+const FILTROS_VAZIOS: FiltrosAvancados = {
+  empresa: "",
+  escola: "",
+  serie: "",
+  turno: "",
+  seguro: "",
+  foto: "",
+};
+
 export function EstagiariosWorkspace({
   estagiarios,
+  empresas = [],
+  empresaInicial = "",
+  embedded = false,
 }: {
   estagiarios: EstagiarioItem[];
+  empresas?: EmpresaFiltro[];
+  empresaInicial?: string;
+  embedded?: boolean;
 }) {
   const [rows, setRows] = useState<EstagiarioItem[]>(estagiarios);
-  const [tab, setTab] = useState<EstagiariosTab>("ativos");
+  const [tab, setTab] = useState<EstagiariosTab>(empresaInicial ? "todos" : "ativos");
   const [novoOpen, setNovoOpen] = useState(false);
   const [ajudaOpen, setAjudaOpen] = useState(false);
   const [selected, setSelected] = useState<EstagiarioItem | null>(null);
   const [search, setSearch] = useState("");
+
+  const [filtrosOpen, setFiltrosOpen] = useState(false);
+
+  const [filtros, setFiltros] = useState<FiltrosAvancados>({
+    ...FILTROS_VAZIOS,
+    empresa: empresaInicial,
+  });
+
+  const [rascunho, setRascunho] = useState<FiltrosAvancados>({
+    ...FILTROS_VAZIOS,
+    empresa: empresaInicial,
+  });
+
+  const quantidadeFiltros = Object.values(filtros)
+    .filter(Boolean).length;
+
+  const escolas = useMemo(
+    () => opcoesDistintas(rows.map((item) => item.escola)),
+    [rows]
+  );
+
+  const series = useMemo(
+    () => opcoesDistintas(rows.map((item) => item.serie_ano)),
+    [rows]
+  );
+
+  const turnos = useMemo(
+    () => opcoesDistintas(rows.map((item) => item.turno)),
+    [rows]
+  );
+
+  const empresasOrdenadas = useMemo(
+    () => [...empresas].sort(
+      (a, b) => nomeEmpresa(a).localeCompare(
+        nomeEmpresa(b), "pt-BR"
+      )
+    ),
+    [empresas]
+  );
   const [busyId, setBusyId] = useState<string | null>(null);
   const [actionMessage, setActionMessage] = useState<{ ok: boolean; text: string } | null>(null);
 
@@ -345,29 +422,62 @@ export function EstagiariosWorkspace({
   }, [tab, ativos, inativos, terceiroAno, segurosCriticos, rows]);
 
   const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase();
+    const q = normalizarFiltro(search);
 
-    if (!q) return baseList;
+    return baseList.filter((item) => {
 
-    return baseList.filter((estagiario) =>
-      [
-        estagiario.nome,
-        estagiario.telefone,
-        estagiario.email,
-        estagiario.serie_ano,
-        estagiario.turno,
-        estagiario.escola,
-        estagiario.funcao,
-        estagiario.foto_file_name,
-        estagiario.loja_trabalho,
-      ]
-        .filter(Boolean)
-        .join(" ")
-        .toLowerCase()
-        .includes(q),
-    );
-  }, [baseList, search]);
+      if (!correspondeEmpresa(item, empresas, filtros.empresa)) {
+        return false;
+      }
 
+      if (
+        filtros.escola &&
+        normalizarFiltro(item.escola) !==
+          normalizarFiltro(filtros.escola)
+      ) return false;
+
+      if (
+        filtros.serie &&
+        normalizarFiltro(item.serie_ano) !==
+          normalizarFiltro(filtros.serie)
+      ) return false;
+
+      if (
+        filtros.turno &&
+        normalizarFiltro(item.turno) !==
+          normalizarFiltro(filtros.turno)
+      ) return false;
+
+      if (
+        filtros.seguro &&
+        getSeguroStatus(item.data_vencimento_seguro) !==
+          filtros.seguro
+      ) return false;
+
+      if (filtros.foto === "com" && !item.foto_url) {
+        return false;
+      }
+
+      if (filtros.foto === "sem" && item.foto_url) {
+        return false;
+      }
+
+      if (!q) return true;
+
+      return normalizarFiltro([
+        item.nome,
+        item.telefone,
+        item.email,
+        item.serie_ano,
+        item.turno,
+        item.escola,
+        item.funcao,
+        item.loja_trabalho,
+        item.empresa_atual,
+        nomeEmpresaEstagiario(item, empresas),
+      ].filter(Boolean).join(" ")).includes(q);
+    });
+  }, [baseList, search, filtros, empresas]);
   async function updateStatus(estagiario: EstagiarioItem, status: "ativo" | "inativo") {
     const studentId = String(estagiario.id || "").trim();
 
@@ -461,7 +571,11 @@ export function EstagiariosWorkspace({
   ];
 
   return (
-    <section className="mx-auto max-w-7xl px-6 py-8">
+    <section className={
+      embedded
+        ? "w-full min-w-0"
+        : "mx-auto w-full min-w-0 max-w-7xl px-3 py-6 sm:px-6"
+    }>
       {actionMessage ? (
         <div
           className={`mb-6 rounded-2xl border p-4 text-sm font-black ${
@@ -474,37 +588,37 @@ export function EstagiariosWorkspace({
         </div>
       ) : null}
 
-      <div className="mb-6 grid gap-4 md:grid-cols-4">
-        <div className="rounded-3xl bg-white p-6 shadow-sm">
-          <UserRound className="h-7 w-7 text-blue-700" />
-          <p className="mt-4 text-sm font-black uppercase tracking-[0.25em] text-slate-400">
+      <div className="mb-5 grid grid-cols-2 gap-3 md:grid-cols-4">
+        <div className="rounded-2xl border border-slate-100 bg-white p-4 shadow-sm">
+          <UserRound className="h-5 w-5 text-blue-700" />
+          <p className="mt-2 text-xs font-bold text-slate-500">
             Estagiários
           </p>
-          <p className="mt-2 text-3xl font-black text-blue-950">{rows.length}</p>
+          <p className="mt-2 text-2xl font-black text-blue-950">{rows.length}</p>
         </div>
 
-        <div className="rounded-3xl bg-white p-6 shadow-sm">
-          <CheckCircle2 className="h-7 w-7 text-green-600" />
-          <p className="mt-4 text-sm font-black uppercase tracking-[0.25em] text-slate-400">
+        <div className="rounded-2xl border border-slate-100 bg-white p-4 shadow-sm">
+          <CheckCircle2 className="h-5 w-5 text-green-600" />
+          <p className="mt-2 text-xs font-bold text-slate-500">
             Ativos
           </p>
-          <p className="mt-2 text-3xl font-black text-blue-950">{ativos.length}</p>
+          <p className="mt-2 text-2xl font-black text-blue-950">{ativos.length}</p>
         </div>
 
-        <div className="rounded-3xl bg-white p-6 shadow-sm">
-          <AlertTriangle className="h-7 w-7 text-yellow-700" />
-          <p className="mt-4 text-sm font-black uppercase tracking-[0.25em] text-slate-400">
+        <div className="rounded-2xl border border-slate-100 bg-white p-4 shadow-sm">
+          <AlertTriangle className="h-5 w-5 text-yellow-700" />
+          <p className="mt-2 text-xs font-bold text-slate-500">
             3º ano
           </p>
-          <p className="mt-2 text-3xl font-black text-blue-950">{terceiroAno.length}</p>
+          <p className="mt-2 text-2xl font-black text-blue-950">{terceiroAno.length}</p>
         </div>
 
-        <div className="rounded-3xl bg-white p-6 shadow-sm">
-          <ShieldCheck className="h-7 w-7 text-red-600" />
-          <p className="mt-4 text-sm font-black uppercase tracking-[0.25em] text-slate-400">
+        <div className="rounded-2xl border border-slate-100 bg-white p-4 shadow-sm">
+          <ShieldCheck className="h-5 w-5 text-red-600" />
+          <p className="mt-2 text-xs font-bold text-slate-500">
             Alertas seguro
           </p>
-          <p className="mt-2 text-3xl font-black text-blue-950">{segurosCriticos.length}</p>
+          <p className="mt-2 text-2xl font-black text-blue-950">{segurosCriticos.length}</p>
         </div>
       </div>
 
@@ -540,7 +654,7 @@ export function EstagiariosWorkspace({
             </div>
           </div>
 
-          <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_180px_120px] lg:items-center">
+          <div className="grid gap-3 xl:grid-cols-[minmax(0,1fr)_auto_auto_auto] lg:items-center">
             <label className="relative min-w-0">
               <Search className="pointer-events-none absolute left-4 top-3.5 h-5 w-5 text-slate-400" />
               <input
@@ -553,12 +667,32 @@ export function EstagiariosWorkspace({
 
             <button
               type="button"
+              onClick={() => {
+                setRascunho({ ...filtros });
+                setFiltrosOpen(true);
+              }}
+              className={`inline-flex h-12 items-center justify-center gap-2 rounded-xl border px-4 text-sm font-black ${
+                quantidadeFiltros
+                  ? "border-blue-200 bg-blue-50 text-blue-700"
+                  : "border-slate-200 bg-white text-blue-950"
+              }`}
+            >
+              <ListFilter className="h-5 w-5 shrink-0" />
+              Filtros
+              {quantidadeFiltros > 0 && (
+                <span className="rounded-full bg-blue-700 px-2 py-0.5 text-xs text-white">
+                  {quantidadeFiltros}
+                </span>
+              )}
+            </button>
+            {!embedded && (<button
+              type="button"
               onClick={() => setNovoOpen(true)}
               className="btn-wisdom-red inline-flex h-12 items-center justify-center gap-2 rounded-xl px-4 text-sm font-black whitespace-nowrap"
             >
               <Plus className="h-5 w-5 shrink-0" />
               Novo estagiário
-            </button>
+            </button>)}
 
             <button
               type="button"
@@ -572,8 +706,76 @@ export function EstagiariosWorkspace({
         </div>
       </div>
 
-      <div className="rounded-3xl bg-white p-5 shadow-sm">
-        <div className="hidden rounded-2xl bg-slate-50 px-4 py-3 text-[11px] font-black uppercase tracking-[0.18em] text-blue-950/70 lg:grid lg:grid-cols-[minmax(230px,1.25fr)_minmax(190px,1fr)_minmax(135px,0.7fr)_minmax(180px,0.9fr)_96px] lg:gap-4">
+      {quantidadeFiltros > 0 && (
+        <div className="mb-5 flex flex-wrap items-center gap-2 rounded-2xl border border-blue-100 bg-blue-50 p-4">
+
+          <span className="text-xs font-black text-blue-950">
+            Filtros aplicados:
+          </span>
+
+          {(Object.entries(filtros) as Array<
+            [keyof FiltrosAvancados, string]
+          >).filter(([, value]) => Boolean(value))
+            .map(([key, value]) => {
+
+              const empresa = empresas.find(
+                (item) => item.id === value
+              );
+
+              const label =
+                key === "empresa"
+                  ? value === "__sem_vinculo"
+                    ? "Sem vinculo identificado"
+                    : empresa
+                      ? nomeEmpresa(empresa)
+                      : "Empresa selecionada"
+                  : key === "seguro"
+                    ? ({
+                        ok: "Seguro regular",
+                        vencendo: "Seguro vencendo",
+                        vencido: "Seguro vencido",
+                        pendente: "Seguro nao informado",
+                      }[value] || value)
+                    : key === "foto"
+                      ? value === "com"
+                        ? "Com foto"
+                        : "Sem foto"
+                      : value;
+
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() =>
+                    setFiltros((current) => ({
+                      ...current,
+                      [key]: "",
+                    }))
+                  }
+                  className="inline-flex items-center gap-2 rounded-lg border border-blue-100 bg-white px-3 py-1.5 text-xs font-bold text-blue-800"
+                >
+                  {label}
+                  <X className="h-3 w-3 shrink-0" />
+                </button>
+              );
+            })}
+
+          <button
+            type="button"
+            onClick={() => {
+              setFiltros({ ...FILTROS_VAZIOS });
+              setRascunho({ ...FILTROS_VAZIOS });
+              setSearch("");
+            }}
+            className="ml-auto text-xs font-bold text-blue-700 hover:underline"
+          >
+            Limpar todos
+          </button>
+
+        </div>
+      )}
+      <div className={styles.listContainer}>
+        <div className={styles.listHeader}>
           <span>Estagiário</span>
           <span>Escola</span>
           <span>Série / turno</span>
@@ -581,7 +783,7 @@ export function EstagiariosWorkspace({
           <span className="text-right">Ações</span>
         </div>
 
-        <div className="mt-3 space-y-3">
+        <div className="min-w-0">
           {filtered.length === 0 ? (
             <div className="rounded-3xl border border-dashed border-slate-200 p-10 text-center">
               <UserRound className="mx-auto h-10 w-10 text-slate-300" />
@@ -598,9 +800,9 @@ export function EstagiariosWorkspace({
               return (
                 <article
                   key={estagiario.id}
-                  className="rounded-3xl bg-slate-50 p-4 transition hover:bg-slate-100"
+                  className="min-w-0 border-b border-slate-100 px-4 py-4 transition hover:bg-slate-50"
                 >
-                  <div className="grid gap-4 lg:grid-cols-[minmax(230px,1.25fr)_minmax(190px,1fr)_minmax(135px,0.7fr)_minmax(180px,0.9fr)_96px] lg:items-center">
+                  <div className={styles.studentGrid}>
                     <div className="flex min-w-0 items-center gap-3">
                       <Avatar estagiario={estagiario} />
 
@@ -609,25 +811,28 @@ export function EstagiariosWorkspace({
                           type="button"
                           onClick={() => setSelected(estagiario)}
                           title={getNomeEstagiario(estagiario)}
-                          className="block max-w-full truncate text-left text-sm font-black uppercase text-blue-950 underline-offset-4 hover:underline"
+                          className="block max-w-full break-words text-left text-sm font-black leading-5 text-blue-950 underline-offset-4 hover:underline [overflow-wrap:anywhere]"
                         >
-                          {abbreviateName(estagiario.nome)}
+                          {getNomeEstagiario(estagiario)}
                         </button>
 
-                        <p className="mt-0.5 truncate text-[11px] font-bold text-slate-500">
-                          {estagiario.foto_url ? "Com foto" : "Sem foto"}
-                        </p>
+                        <div className="mt-1 flex min-w-0 items-start gap-1.5">
+                          <Building2 className="mt-0.5 h-3 w-3 shrink-0 text-blue-600" />
+                          <p className="min-w-0 text-[11px] font-medium leading-4 text-slate-500 [overflow-wrap:anywhere]">
+                            {nomeEmpresaEstagiario(estagiario, empresas)}
+                          </p>
+                        </div>
                       </div>
                     </div>
 
                     <div className="min-w-0">
-                      <p className="mb-1 text-[10px] font-black uppercase tracking-[0.18em] text-slate-400 lg:hidden">
+                      <p className="mb-1 text-[10px] font-bold uppercase tracking-wide text-slate-500">
                         Escola
                       </p>
 
                       <p
                         title={detailValue(estagiario.escola)}
-                        className="text-sm font-bold leading-5 text-blue-950"
+                        className="break-words text-xs font-medium leading-5 text-blue-950"
                         style={{
                           display: "-webkit-box",
                           WebkitBoxOrient: "vertical",
@@ -635,36 +840,36 @@ export function EstagiariosWorkspace({
                           overflow: "hidden",
                         }}
                       >
-                        {schoolShort(estagiario.escola)}
+                        {detailValue(estagiario.escola)}
                       </p>
                     </div>
 
                     <div className="min-w-0">
-                      <p className="mb-1 text-[10px] font-black uppercase tracking-[0.18em] text-slate-400 lg:hidden">
+                      <p className="mb-1 text-[10px] font-bold uppercase tracking-wide text-slate-500">
                         Série / turno
                       </p>
 
-                      <p className="truncate text-sm font-black text-blue-950">
+                      <p className="break-words text-xs font-bold text-blue-950">
                         {detailValue(estagiario.serie_ano)}
                       </p>
 
-                      <p className="mt-1 truncate text-xs font-bold text-slate-500">
+                      <p className="mt-1 break-words text-xs font-medium text-slate-500">
                         {detailValue(estagiario.turno)}
                       </p>
                     </div>
 
                     <div className="min-w-0">
-                      <p className="mb-1 text-[10px] font-black uppercase tracking-[0.18em] text-slate-400 lg:hidden">
+                      <p className="mb-1 text-[10px] font-bold uppercase tracking-wide text-slate-500">
                         Contato / seguro
                       </p>
 
                       <div className="grid gap-2">
                         <div className="min-w-0">
-                          <p className="truncate text-sm font-black text-blue-950">
+                          <p className="break-words text-xs font-bold text-blue-950">
                             {detailValue(estagiario.telefone)}
                           </p>
 
-                          <p className="truncate text-[11px] font-bold text-slate-500">
+                          <p className="text-[11px] font-medium text-slate-500 [overflow-wrap:anywhere]">
                             {detailValue(estagiario.email, "E-mail não informado")}
                           </p>
                         </div>
@@ -691,13 +896,13 @@ export function EstagiariosWorkspace({
                       </div>
                     </div>
 
-                    <div className="flex justify-start gap-2 lg:justify-end">
+                    <div className="flex flex-nowrap items-center justify-end gap-[5px]">
                       <IconButton
                         href={`/rh/estagiarios/${estagiario.id}/editar`}
                         title="Editar estagiário"
                         className="bg-blue-700 text-white hover:bg-blue-800"
                       >
-                        <Edit className="h-4 w-4" />
+                        <Edit className="h-4 w-4" style={{ color: "#ffffff", stroke: "#ffffff" }} />
                       </IconButton>
 
                       {isActive ? (
@@ -730,15 +935,16 @@ export function EstagiariosWorkspace({
                     </div>
                   </div>
 
-                  <div className="mt-4 rounded-2xl border border-slate-100 bg-white px-4 py-3">
-                    <div className="grid gap-2 md:grid-cols-[92px_1fr] md:items-start">
+
+                  <div className="mt-3 rounded-lg bg-slate-50 px-3 py-2">
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                       <p className="text-[10px] font-black uppercase tracking-[0.18em] text-slate-400">
                         Função
                       </p>
 
                       <p
                         title={detailValue(estagiario.funcao)}
-                        className="text-sm font-bold leading-6 text-blue-950"
+                        className="text-xs font-medium leading-5 text-blue-950"
                         style={{
                           display: "-webkit-box",
                           WebkitBoxOrient: "vertical",
@@ -756,11 +962,142 @@ export function EstagiariosWorkspace({
           )}
         </div>
 
-        <p className="mt-4 text-xs font-bold text-slate-500">
+        <p className="px-4 py-3 text-xs font-medium text-slate-500">
           Exibindo {filtered.length} de {baseList.length} registro(s). {semFoto.length} ativo(s) sem foto cadastrada.
         </p>
       </div>
 
+      <Modal
+        open={filtrosOpen}
+        onClose={() => setFiltrosOpen(false)}
+        title="Filtros avancados"
+        description="Combine os filtros para localizar os estagiarios."
+        size="xl"
+      >
+        <div className="space-y-5">
+          <div className="grid min-w-0 gap-4 sm:grid-cols-2">
+
+            {([
+              {
+                key: "empresa",
+                label: "Empresa",
+                options: [
+                  {
+                    value: "__sem_vinculo",
+                    label: "Sem vinculo identificado",
+                  },
+                  ...empresasOrdenadas.map((empresa) => ({
+                    value: empresa.id,
+                    label: nomeEmpresa(empresa),
+                  })),
+                ],
+              },
+              {
+                key: "escola",
+                label: "Escola",
+                options: escolas.map((value) => ({
+                  value, label: value,
+                })),
+              },
+              {
+                key: "serie",
+                label: "Serie / Ano",
+                options: series.map((value) => ({
+                  value, label: value,
+                })),
+              },
+              {
+                key: "turno",
+                label: "Turno escolar",
+                options: turnos.map((value) => ({
+                  value, label: value,
+                })),
+              },
+              {
+                key: "seguro",
+                label: "Situacao do seguro",
+                options: [
+                  { value: "ok", label: "Regular" },
+                  { value: "vencendo", label: "Vencendo em ate 30 dias" },
+                  { value: "vencido", label: "Vencido" },
+                  { value: "pendente", label: "Nao informado" },
+                ],
+              },
+              {
+                key: "foto",
+                label: "Foto do estagiario",
+                options: [
+                  { value: "com", label: "Com foto" },
+                  { value: "sem", label: "Sem foto" },
+                ],
+              },
+            ] as Array<{
+              key: keyof FiltrosAvancados;
+              label: string;
+              options: Array<{ value: string; label: string }>;
+            }>).map((field) => (
+
+              <label
+                key={field.key}
+                className="block min-w-0"
+              >
+                <span className="mb-2 block text-xs font-black uppercase tracking-wide text-slate-500">
+                  {field.label}
+                </span>
+
+                <select
+                  value={rascunho[field.key]}
+                  onChange={(event) =>
+                    setRascunho((current) => ({
+                      ...current,
+                      [field.key]: event.target.value,
+                    }))
+                  }
+                  className="h-12 w-full min-w-0 rounded-xl border border-slate-200 bg-white px-3 text-sm font-bold text-blue-950 outline-none focus:border-blue-500"
+                >
+                  <option value="">Todos</option>
+
+                  {field.options.map((option) => (
+                    <option
+                      key={option.value}
+                      value={option.value}
+                    >
+                      {option.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+            ))}
+
+          </div>
+
+          <div className="flex flex-col gap-3 border-t border-slate-100 pt-4 sm:flex-row">
+
+            <button
+              type="button"
+              onClick={() =>
+                setRascunho({ ...FILTROS_VAZIOS })
+              }
+              className="flex-1 rounded-xl border border-slate-200 px-4 py-3 text-sm font-bold text-blue-950"
+            >
+              Limpar filtros
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setFiltros({ ...rascunho });
+                setFiltrosOpen(false);
+              }}
+              className="flex-1 rounded-xl bg-blue-700 px-4 py-3 text-sm font-black text-white hover:bg-blue-800"
+            >
+              Aplicar filtros
+            </button>
+
+          </div>
+        </div>
+      </Modal>
       <Modal
         open={novoOpen}
         onClose={() => setNovoOpen(false)}
@@ -800,7 +1137,7 @@ export function EstagiariosWorkspace({
                   href={`/rh/estagiarios/${selected.id}/editar`}
                   className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-blue-700 px-4 text-sm font-black text-white hover:bg-blue-800"
                 >
-                  <Edit className="h-4 w-4" />
+                  <Edit className="h-4 w-4" style={{ color: "#ffffff", stroke: "#ffffff" }} />
                   Editar
                 </Link>
 
@@ -849,7 +1186,7 @@ export function EstagiariosWorkspace({
               <DetailItem label="Bairro da escola" value={detailValue(selected.escola_bairro)} />
               <DetailItem label="CNPJ da escola" value={detailValue(selected.escola_cnpj)} />
               <DetailItem label="Inscrição estadual escola" value={detailValue(selected.escola_inscricao_estadual)} />
-              <DetailItem label="Empresa/loja" value={detailValue(selected.loja_trabalho)} />
+              <DetailItem label="Empresa/loja" value={nomeEmpresaEstagiario(selected, empresas)} />
               <DetailItem label="Bolsa" value={formatCurrency(selected.valor_bolsa)} />
               <DetailItem label="Seguro" value={formatDate(selected.data_vencimento_seguro)} />
               <DetailItem label="Apólice" value={detailValue(selected.numero_apolice)} />

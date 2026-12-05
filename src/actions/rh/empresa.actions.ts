@@ -1,5 +1,7 @@
-﻿"use server";
+"use server";
 
+
+import { registrarAuditoria } from "@/lib/audit/server";
 import { revalidatePath } from "next/cache";
 import { empresaSchema, type EmpresaFormData } from "@/schemas/rh.schemas";
 import { getSupabaseAdminClient, supabaseConfigMissingMessage } from "@/lib/supabase/server";
@@ -153,7 +155,7 @@ export async function createEmpresaAction(input: EmpresaFormData): Promise<Actio
   const skills = await syncEmpresaSkills(empresa.id, data);
   const pendencias = await syncEmpresaPendencias(empresa.id, payload);
 
-  await supabase.from("audit_logs").insert({
+  await registrarAuditoria(supabase, {
     acao: "criou_empresa",
     tabela: "companies",
     entity_type: "empresa",
@@ -224,7 +226,7 @@ export async function updateEmpresaAction(id: string, input: EmpresaFormData): P
   const skills = await syncEmpresaSkills(id, data);
   const pendencias = await syncEmpresaPendencias(id, payload);
 
-  await supabase.from("audit_logs").insert({
+  await registrarAuditoria(supabase, {
     acao: "atualizou_empresa",
     tabela: "companies",
     entity_type: "empresa",
@@ -276,7 +278,7 @@ export async function inativarEmpresaAction(formData: FormData) {
 
   await supabase.from("companies").update(payload).eq("id", id);
 
-  await supabase.from("audit_logs").insert({
+  await registrarAuditoria(supabase, {
     acao: "inativou_empresa",
     tabela: "companies",
     entity_type: "empresa",

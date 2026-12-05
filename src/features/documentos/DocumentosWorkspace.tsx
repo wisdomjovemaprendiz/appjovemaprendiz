@@ -1,5 +1,8 @@
 "use client";
 
+import "@/styles/rh-operacional.css";
+
+
 import { useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import { useRouter } from "next/navigation";
@@ -142,7 +145,7 @@ function DocumentosTable({
               </p>
             </div>
 
-            <div className="flex items-center justify-end gap-2">
+            <div className="rh-row-actions flex flex-nowrap items-center justify-end gap-[5px]">
               {documento.drive_web_view_link ? (
                 <a
                   href={documento.drive_web_view_link}
@@ -240,8 +243,8 @@ export function DocumentosWorkspace({
   ];
 
   return (
-    <section className="mx-auto max-w-7xl px-6 py-8">
-      <div className="mb-8 grid gap-5 md:grid-cols-5">
+    <section className="rh-operacional rh-documentos mx-auto w-full min-w-0 max-w-[1600px] px-3 py-6 sm:px-5">
+      <div className="rh-metric-grid mb-5 grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
         <MetricCard
           icon={<FileText className="h-7 w-7" />}
           label="Documentos"
@@ -270,15 +273,15 @@ export function DocumentosWorkspace({
         />
       </div>
 
-      <div className="mb-6 rounded-3xl bg-white p-4 shadow-sm">
-        <div className="flex overflow-x-auto rounded-2xl bg-slate-100 p-1">
+      <div className="mb-6 rounded-2xl border border-slate-100 bg-white p-4 shadow-sm">
+        <div className="rh-tab-grid grid gap-1 rounded-xl bg-slate-100 p-1">
           {tabs.map((item) => (
             <button
               key={item.id}
               type="button"
               onClick={() => setTab(item.id)}
               className={
-                "inline-flex min-h-14 flex-1 shrink-0 items-center justify-center gap-2 rounded-xl px-5 py-3 text-base font-black " +
+                "inline-flex min-h-10 min-w-0 items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm font-bold " +
                 (tab === item.id
                   ? "bg-white text-blue-950 shadow-sm"
                   : "text-slate-500 hover:text-blue-950")

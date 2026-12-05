@@ -1,0 +1,305 @@
+
+/* =========================================
+   RH WISDOM - ADMINISTRACAO
+   ========================================= */
+
+.rh-admin-scope {
+  --rh-blue: #1d4ed8;
+  --rh-dark: #172554;
+  --rh-border: #e2e8f0;
+  --rh-muted: #64748b;
+  --rh-radius: 16px;
+
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.rh-admin-scope > section,
+.rh-admin-scope > div[class*="max-w-7xl"] {
+  width: 100%;
+  min-width: 0;
+  max-width: 1600px;
+  margin-inline: auto;
+  padding-inline: 20px;
+  padding-block: 24px;
+}
+
+.rh-admin-scope section,
+.rh-admin-scope article {
+  min-width: 0;
+}
+
+.rh-admin-scope .grid > * {
+  min-width: 0;
+}
+
+/* Cards */
+
+.rh-admin-scope [class*="rounded-3xl"][class*="bg-white"] {
+  border-radius: var(--rh-radius);
+}
+
+.rh-admin-scope
+[class*="rounded-3xl"][class*="shadow-sm"] {
+  border: 1px solid #edf2f7;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+}
+
+/* Titles and indicators */
+
+.rh-admin-scope .text-3xl {
+  font-size: 26px;
+  line-height: 1.3;
+}
+
+.rh-admin-scope .text-4xl {
+  font-size: 30px;
+  line-height: 1.25;
+}
+
+.rh-admin-scope .text-2xl {
+  font-size: 22px;
+  line-height: 1.35;
+}
+
+.rh-admin-scope .tracking-wide {
+  letter-spacing: 0.04em;
+}
+
+/* Forms */
+
+.rh-admin-scope input,
+.rh-admin-scope select,
+.rh-admin-scope textarea {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.rh-admin-scope input:not([type="checkbox"]):not([type="radio"]),
+.rh-admin-scope select {
+  font-size: 13px;
+}
+
+.rh-admin-scope label {
+  min-width: 0;
+}
+
+.rh-admin-scope textarea {
+  resize: vertical;
+}
+
+/* Action icons */
+
+.rh-admin-scope button svg,
+.rh-admin-scope a svg {
+  flex-shrink: 0;
+}
+
+.rh-admin-scope button[class~="bg-blue-700"],
+.rh-admin-scope a[class~="bg-blue-700"],
+.rh-admin-scope button[class~="bg-blue-800"],
+.rh-admin-scope a[class~="bg-blue-800"],
+.rh-admin-scope button[class~="bg-green-600"],
+.rh-admin-scope button[class~="bg-red-600"],
+.rh-admin-scope button.btn-wisdom-red {
+  color: #ffffff;
+}
+
+.rh-admin-scope button[class~="bg-blue-700"] svg,
+.rh-admin-scope button[class~="bg-blue-700"] svg *,
+.rh-admin-scope a[class~="bg-blue-700"] svg,
+.rh-admin-scope a[class~="bg-blue-700"] svg *,
+.rh-admin-scope button[class~="bg-blue-800"] svg,
+.rh-admin-scope button[class~="bg-blue-800"] svg *,
+.rh-admin-scope a[class~="bg-blue-800"] svg,
+.rh-admin-scope a[class~="bg-blue-800"] svg *,
+.rh-admin-scope button[class~="bg-green-600"] svg,
+.rh-admin-scope button[class~="bg-green-600"] svg *,
+.rh-admin-scope button[class~="bg-red-600"] svg,
+.rh-admin-scope button[class~="bg-red-600"] svg *,
+.rh-admin-scope button.btn-wisdom-red svg,
+.rh-admin-scope button.btn-wisdom-red svg * {
+  color: #ffffff !important;
+  stroke: #ffffff !important;
+}
+
+.rh-admin-scope button:focus-visible,
+.rh-admin-scope a:focus-visible {
+  outline: 2px solid #2563eb;
+  outline-offset: 2px;
+}
+
+/* Tables */
+
+.rh-admin-scope .overflow-x-auto {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.rh-admin-scope table {
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.rh-admin-scope table th {
+  padding: 12px 10px;
+  font-size: 11px;
+  line-height: 1.4;
+  letter-spacing: 0.05em;
+  color: #64748b;
+}
+
+.rh-admin-scope table td {
+  padding: 12px 10px;
+  vertical-align: middle;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.rh-admin-scope table tbody tr {
+  border-bottom: 1px solid #edf2f7;
+}
+
+.rh-admin-scope table tbody tr:hover {
+  background-color: #f8fafc;
+}
+
+/* =========================================
+   DASHBOARD
+   ========================================= */
+
+.rh-dashboard [class*="rounded-3xl"][class*="p-6"] {
+  padding: 18px;
+}
+
+.rh-dashboard [class*="rounded-3xl"][class*="p-8"] {
+  padding: 20px;
+}
+
+.rh-dashboard p,
+.rh-dashboard h2,
+.rh-dashboard h3 {
+  overflow-wrap: anywhere;
+}
+
+.rh-dashboard .grid {
+  column-gap: 14px;
+  row-gap: 14px;
+}
+
+/* =========================================
+   USUARIOS
+   ========================================= */
+
+.rh-usuarios table {
+  width: 100%;
+}
+
+.rh-usuarios table td {
+  font-size: 12px;
+}
+
+.rh-usuarios table td:last-child {
+  white-space: normal;
+}
+
+.rh-usuarios table td:last-child
+[class*="flex"][class*="gap-"] {
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.rh-usuarios table td:last-child button,
+.rh-usuarios table td:last-child a {
+  min-height: 36px;
+  border-radius: 9px;
+}
+
+.rh-usuarios table td:last-child svg {
+  width: 16px;
+  height: 16px;
+}
+
+/* =========================================
+   CONFIGURACOES
+   ========================================= */
+
+.rh-configuracoes [class*="rounded-3xl"][class*="p-6"] {
+  padding: 18px;
+}
+
+.rh-configuracoes label {
+  line-height: 1.5;
+}
+
+.rh-configuracoes input:not([type="checkbox"]):not([type="radio"]),
+.rh-configuracoes select,
+.rh-configuracoes textarea {
+  border-radius: 10px;
+}
+
+.rh-configuracoes img {
+  max-width: 100%;
+  object-fit: contain;
+}
+
+/* =========================================
+   AUDITORIA
+   ========================================= */
+
+.rh-auditoria {
+  overflow-wrap: anywhere;
+}
+
+.rh-auditoria [class*="rounded-3xl"][class*="bg-white"] {
+  border-radius: 16px;
+}
+
+.rh-auditoria .text-3xl {
+  font-size: 25px;
+}
+
+/* =========================================
+   MOBILE
+   ========================================= */
+
+@media (max-width: 767px) {
+  .rh-admin-scope > section,
+  .rh-admin-scope > div[class*="max-w-7xl"] {
+    padding-inline: 12px;
+    padding-block: 16px;
+  }
+
+  .rh-admin-scope .text-3xl {
+    font-size: 23px;
+  }
+
+  .rh-admin-scope .text-4xl {
+    font-size: 26px;
+  }
+
+  .rh-admin-scope .text-2xl {
+    font-size: 20px;
+  }
+
+  .rh-admin-scope
+  [class*="rounded-3xl"][class*="p-6"] {
+    padding: 14px;
+  }
+
+  .rh-admin-scope
+  [class*="rounded-3xl"][class*="p-8"] {
+    padding: 16px;
+  }
+
+  .rh-admin-scope table td,
+  .rh-admin-scope table th {
+    padding: 10px 8px;
+  }
+
+  .rh-admin-scope .overflow-x-auto {
+    overflow-x: auto;
+  }
+}
