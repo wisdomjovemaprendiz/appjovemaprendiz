@@ -1,9 +1,15 @@
 "use client";
 
+
+import { contratoVencido } from "@/lib/rh/aditivos-calculos";
 import "@/styles/rh-operacional.css";
 
 
 import Link from "next/link";
+import { Files, RefreshCw } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { NovoAditivo, AditivosTable } from "@/features/contratos/AditivosWorkspace";
+import type { AditivoResumo } from "@/types/aditivo";
 import { useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import { alterarStatusContratoAction } from "@/actions/rh/contrato.actions";
@@ -27,7 +33,7 @@ import {
   XCircle,
 } from "lucide-react";
 
-type ContratosTab = "todos" | "rascunhos" | "gerados" | "assinaturas" | "vencidos";
+type ContratosTab = "aditivos" | "todos" | "rascunhos" | "gerados" | "assinaturas" | "vencidos";
 
 function formatDate(date: string | null) {
   if (!date) return "Não informado";
@@ -38,16 +44,9 @@ function formatDate(date: string | null) {
 }
 
 function isContratoVencido(contrato: ContratoListItem) {
-  if (!contrato.data_fim || contrato.status === "assinado" || contrato.status === "encerrado") {
-    return contrato.status === "vencido";
-  }
-
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-
-  const fim = new Date(`${contrato.data_fim}T00:00:00`);
-  return fim.getTime() < today.getTime() || contrato.status === "vencido";
+  return contratoVencido(contrato.status,contrato.data_fim_efetiva ?? contrato.data_fim,Boolean(contrato.numero_aditivo_efetivo));
 }
+
 
 function statusTone(status: string): "ok" | "warning" | "danger" | "info" | "muted" {
   if (status === "assinado") return "ok";
@@ -69,9 +68,11 @@ function EmptyContratos() {
 function ContratosTable({
   contratos,
   onStatus,
+  onAditivos,
 }: {
   contratos: ContratoListItem[];
   onStatus: (contrato: ContratoListItem) => void;
+  onAditivos: (contrato: ContratoListItem) => void;
 }) {
   if (contratos.length === 0) {
     return <EmptyContratos />;
@@ -79,7 +80,7 @@ function ContratosTable({
 
   return (
     <div className="rh-table-viewport">
-      <table className="rh-compact-table w-full border-separate border-spacing-y-2">
+      <table className="rh-compact-table w-full border-separate border-spacing-y-2" style={{tableLayout:"fixed"}}>
         <thead>
           <tr className="text-left text-xs font-black uppercase tracking-wide text-slate-500">
             <th className="px-4 py-2">Estagiário</th>
@@ -89,7 +90,7 @@ function ContratosTable({
             <th className="px-4 py-2">Bolsa</th>
             <th className="px-4 py-2">Seguro</th>
             <th className="px-4 py-2">Status</th>
-            <th className="px-4 py-2 text-right">Ações</th>
+            <th className="px-4 py-2 text-right" style={{width:138}}>Ações</th>
           </tr>
         </thead>
 
@@ -114,6 +115,7 @@ function ContratosTable({
                 <p className="text-xs font-semibold text-slate-500">
                   até {formatDate(contrato.data_fim)}
                 </p>
+                {Boolean(contrato.numero_aditivo_efetivo) && <p className="mt-1 text-xs font-bold text-green-700">Renovado até {formatDate(contrato.data_fim_efetiva ?? contrato.data_fim)} ({contrato.numero_aditivo_efetivo}º aditivo)</p>}
               </td>
 
               <td data-label="Horário" className="px-4 py-4 font-bold text-slate-700">
@@ -139,8 +141,8 @@ function ContratosTable({
               </td>
 
               <td data-label="Status" className="px-4 py-4">
-                <StatusPill tone={statusTone(contrato.status)}>
-                  {contrato.status}
+                <StatusPill tone={statusTone(isContratoVencido(contrato) ? "vencido" : contrato.numero_aditivo_efetivo ? "assinado" : contrato.status)}>
+                  {isContratoVencido(contrato) ? "vencido" : contrato.numero_aditivo_efetivo ? "renovado" : contrato.status}
                 </StatusPill>
               </td>
 
@@ -153,6 +155,7 @@ function ContratosTable({
                     <FileDown className="h-4 w-4" />
                     PDF
                   </Link>
+                  <button type="button" title="Consultar e reimprimir aditivos" aria-label="Consultar e reimprimir aditivos" onClick={()=>onAditivos(contrato)} className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-blue-200 bg-blue-50 text-blue-700"><Files size={17} color="#1d4ed8"/></button>
 
                   <button
                     type="button"
@@ -173,6 +176,8 @@ function ContratosTable({
 }
 
 export function ContratosWorkspace({
+  aditivos,
+  aditivosError,
   contratos,
   empresas,
   estagiarios,
@@ -180,7 +185,11 @@ export function ContratosWorkspace({
   contratos: ContratoListItem[];
   empresas: SelectOption[];
   estagiarios: SelectOption[];
+  aditivos: AditivoResumo[];
+  aditivosError?: string;
 }) {
+  const router = useRouter();
+  const [historicoAditivosContrato,setHistoricoAditivosContrato]=useState<ContratoListItem|null>(null);
   const [tab, setTab] = useState<ContratosTab>("todos");
   const [novoOpen, setNovoOpen] = useState(false);
   const [ajudaOpen, setAjudaOpen] = useState(false);
@@ -225,6 +234,7 @@ export function ContratosWorkspace({
 
   const tabs: Array<{ id: ContratosTab; label: string; icon: ReactNode }> = [
     { id: "todos", label: "Todos", icon: <FileText className="h-5 w-5" /> },
+    { id: "aditivos", label: `Aditivos (${aditivos.length})`, icon: <FileText className="h-5 w-5" /> },
     { id: "rascunhos", label: "Rascunhos", icon: <PenLine className="h-5 w-5" /> },
     { id: "gerados", label: "Gerados", icon: <Send className="h-5 w-5" /> },
     { id: "assinaturas", label: "Assinaturas", icon: <Signature className="h-5 w-5" /> },
@@ -301,6 +311,7 @@ export function ContratosWorkspace({
             <Plus className="h-5 w-5" />
             Novo contrato
           </button>
+          <NovoAditivo contratos={contratos} aditivos={aditivos} error={aditivosError} onCreated={()=>{setSearch("");setTab("aditivos");}} />
 
           <button
             type="button"
@@ -317,9 +328,14 @@ export function ContratosWorkspace({
         title="Contratos"
         description="Consulta, emissão de PDF, vigência, seguro e status do contrato."
       >
-        <ContratosTable contratos={filtered} onStatus={setStatusContrato} />
+        {tab === "aditivos" ? <AditivosTable aditivos={aditivos} search={search} error={aditivosError} /> : <ContratosTable contratos={filtered} onStatus={setStatusContrato} onAditivos={setHistoricoAditivosContrato} />}
       </TableShell>
 
+      {aditivosError && <p role="alert" className="my-3 rounded-xl bg-red-50 p-3 text-sm text-red-800">Falha ao consultar aditivos: {aditivosError}</p>}
+      <Modal open={!!historicoAditivosContrato} onClose={()=>setHistoricoAditivosContrato(null)} title="Aditivos vinculados" description={historicoAditivosContrato ? `${historicoAditivosContrato.student_name} — ${historicoAditivosContrato.company_name}` : ""} size="xl">
+        <div className="mb-3 flex justify-end"><button type="button" onClick={()=>router.refresh()} className="inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-sm font-bold"><RefreshCw size={16}/> Atualizar</button></div>
+        <AditivosTable aditivos={aditivos.filter(a=>a.contract_id===historicoAditivosContrato?.id)} search="" error={aditivosError}/>
+      </Modal>
       <Modal
         open={novoOpen}
         onClose={() => setNovoOpen(false)}

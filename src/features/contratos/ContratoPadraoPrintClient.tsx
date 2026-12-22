@@ -1,108 +1,10 @@
-﻿"use client";
+"use client";
 
-import { useState } from "react";
+import { DocumentoToolbar } from "./DocumentoToolbar";
+import { nomeDocumento, useDocumentoAssets } from "./documento-pdf";
 import type { ContratoPadraoData } from "@/data/rh/contrato-padrao.data";
-import { ArrowLeft, Printer } from "lucide-react";
-import Link from "next/link";
 
-function Field({
-  label,
-  value,
-  className = "",
-}: {
-  label: string;
-  value: string | null | undefined;
-  className?: string;
-}) {
-  const [isGeneratingPdf, setIsGeneratingPdf] = useState(false);
-
-  async function handlePrintContract() {
-    if (isGeneratingPdf) return;
-
-    setIsGeneratingPdf(true);
-
-    try {
-      const [{ default: html2canvas }, { jsPDF }] = await Promise.all([
-        import("html2canvas"),
-        import("jspdf"),
-      ]);
-
-      const pages = Array.from(
-        document.querySelectorAll<HTMLElement>(".contract-paper")
-      );
-
-      if (pages.length === 0) {
-        window.print();
-        return;
-      }
-
-      const pdf = new jsPDF({
-        orientation: "portrait",
-        unit: "mm",
-        format: "a4",
-        compress: true,
-      });
-
-      for (const [index, page] of pages.entries()) {
-        const canvas = await html2canvas(page, {
-          scale: 2,
-          backgroundColor: "#ffffff",
-          useCORS: true,
-          allowTaint: false,
-          logging: false,
-          imageTimeout: 15000,
-          windowWidth: page.scrollWidth,
-          windowHeight: page.scrollHeight,
-        });
-
-        const imageData = canvas.toDataURL("image/jpeg", 0.98);
-
-        if (index > 0) {
-          pdf.addPage("a4", "portrait");
-        }
-
-        pdf.addImage(imageData, "JPEG", 0, 0, 210, 297);
-      }
-
-      const blob = pdf.output("blob");
-      const url = URL.createObjectURL(blob);
-
-      const iframe = document.createElement("iframe");
-      iframe.style.position = "fixed";
-      iframe.style.right = "0";
-      iframe.style.bottom = "0";
-      iframe.style.width = "0";
-      iframe.style.height = "0";
-      iframe.style.border = "0";
-      iframe.src = url;
-
-      iframe.onload = () => {
-        setTimeout(() => {
-          iframe.contentWindow?.focus();
-          iframe.contentWindow?.print();
-
-          setTimeout(() => {
-            iframe.remove();
-            URL.revokeObjectURL(url);
-          }, 60000);
-        }, 600);
-      };
-
-      document.body.appendChild(iframe);
-    } catch (error) {
-      console.error("Erro ao gerar PDF do contrato:", error);
-      window.print();
-    } finally {
-      setIsGeneratingPdf(false);
-    }
-  }
-
-  return (
-    <span className={className}>
-      <strong>{label}</strong> {value || ""}
-    </span>
-  );
-}
+function Field({label,value,className=""}:{label:string;value:string|null|undefined;className?:string}) { return <span className={className}><strong>{label}</strong> {value || ""}</span>; }
 
 function ContractStyles() {
   return (
@@ -415,7 +317,7 @@ function PageOne({ data }: { data: ContratoPadraoData }) {
         </div>
 
         <img
-          src={data.agente.logo_url}
+          src={data.agente.logo_url || undefined}
           alt="Wisdom Jovem Aprendiz"
           className="contract-logo"
         />
@@ -695,122 +597,14 @@ function PageTwo({ data }: { data: ContratoPadraoData }) {
   );
 }
 
-export function ContratoPadraoPrintClient({
-  data,
-}: {
-  data: ContratoPadraoData;
-}) {
-  const [isGeneratingPdf, setIsGeneratingPdf] = useState(false);
-
-  async function handlePrintContract() {
-    if (isGeneratingPdf) return;
-
-    setIsGeneratingPdf(true);
-
-    try {
-      const [{ default: html2canvas }, jspdfModule] = await Promise.all([
-        import("html2canvas"),
-        import("jspdf"),
-      ]);
-
-      const { jsPDF } = jspdfModule;
-
-      const pages = Array.from(
-        document.querySelectorAll<HTMLElement>(".contract-paper")
-      );
-
-      if (pages.length === 0) {
-        window.print();
-        return;
-      }
-
-      const pdf = new jsPDF({
-        orientation: "portrait",
-        unit: "mm",
-        format: "a4",
-        compress: true,
-      });
-
-      for (const [index, page] of pages.entries()) {
-        const canvas = await html2canvas(page, {
-          scale: 2,
-          backgroundColor: "#ffffff",
-          useCORS: true,
-          allowTaint: false,
-          logging: false,
-          imageTimeout: 15000,
-          windowWidth: page.scrollWidth,
-          windowHeight: page.scrollHeight,
-        });
-
-        const imageData = canvas.toDataURL("image/jpeg", 0.98);
-
-        if (index > 0) {
-          pdf.addPage("a4", "portrait");
-        }
-
-        pdf.addImage(imageData, "JPEG", 0, 0, 210, 297);
-      }
-
-      const blob = pdf.output("blob");
-      const url = URL.createObjectURL(blob);
-
-      const iframe = document.createElement("iframe");
-      iframe.style.position = "fixed";
-      iframe.style.right = "0";
-      iframe.style.bottom = "0";
-      iframe.style.width = "0";
-      iframe.style.height = "0";
-      iframe.style.border = "0";
-      iframe.src = url;
-
-      iframe.onload = () => {
-        setTimeout(() => {
-          iframe.contentWindow?.focus();
-          iframe.contentWindow?.print();
-
-          setTimeout(() => {
-            iframe.remove();
-            URL.revokeObjectURL(url);
-          }, 60000);
-        }, 600);
-      };
-
-      document.body.appendChild(iframe);
-    } catch (error) {
-      console.error("Erro ao gerar PDF do contrato:", error);
-      window.print();
-    } finally {
-      setIsGeneratingPdf(false);
-    }
-  }
-
-  return (
-    <div className="contract-print-root">
-      <ContractStyles />
-
-      <div className="contract-toolbar no-print">
-        <Link
-          href="/rh/contratos"
-          className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-5 py-3 text-sm font-black text-blue-950 hover:bg-slate-50"
-        >
-          <ArrowLeft className="h-4 w-4" />
-          Voltar
-        </Link>
-
-        <button
-          type="button"
-          onClick={handlePrintContract}
-          disabled={isGeneratingPdf}
-          className="btn-wisdom-red inline-flex items-center gap-2 rounded-xl px-5 py-3 text-sm font-black disabled:cursor-not-allowed disabled:opacity-70"
-        >
-          <Printer className="h-4 w-4" />
-          {isGeneratingPdf ? "Preparando impressão..." : "Imprimir contrato"}
-        </button>
-      </div>
-
-      <PageOne data={data} />
-      <PageTwo data={data} />
-    </div>
-  );
+export function ContratoPadraoPrintClient({data}:{data:ContratoPadraoData}) {
+  const assets=useDocumentoAssets(data.agente.logo_url,data.agente.assinatura_url);
+  const resolved:ContratoPadraoData={...data,agente:{...data.agente,logo_url:assets.logo,assinatura_url:assets.assinatura||null}};
+  return <div id="contrato-documento" className="contract-print-root">
+    <ContractStyles />
+    <style>{` .contract-paper img:not([src]),.contract-paper img[src=""]{visibility:hidden} .contract-paper{overflow-wrap:break-word} .contract-print-root{overflow-x:auto}`}</style>
+    <DocumentoToolbar rootId="contrato-documento" filename={nomeDocumento(data.estagiario.nome,"CONTRATO")} loading={assets.loading} error={assets.error}/>
+    <PageOne data={resolved}/>
+    <PageTwo data={resolved}/>
+  </div>;
 }

@@ -3,10 +3,12 @@ export const dynamic = "force-dynamic";
 import { PageHeader } from "@/components/layout/RhShell";
 import { ContratosWorkspace } from "@/features/contratos/ContratosWorkspace";
 import { getContratoFormOptions, getContratos } from "@/data/rh/contratos.data";
+import { getAditivos } from "@/data/rh/aditivos.data";
 
 export default async function ContratosPage() {
   const options = await getContratoFormOptions();
   const { data: contratos, errorMessage } = await getContratos();
+  const aditivos = await getAditivos();
 
   return (
     <>
@@ -34,6 +36,8 @@ export default async function ContratosPage() {
 
       <ContratosWorkspace
         contratos={contratos}
+        aditivos={aditivos.data}
+        aditivosError={aditivos.errorMessage}
         empresas={options.empresas}
         estagiarios={options.estagiarios}
       />

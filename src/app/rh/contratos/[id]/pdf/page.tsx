@@ -1,3 +1,5 @@
+import { getCurrentProfile, isRhRole } from "@/lib/supabase/server-auth";
+import { redirect } from "next/navigation";
 export const revalidate = 0;
 import { getContratoPadraoData } from "@/data/rh/contrato-padrao.data";
 import { ContratoPadraoPrintClient } from "@/features/contratos/ContratoPadraoPrintClient";
@@ -10,6 +12,8 @@ export default async function ContratoPdfPage({
 }: {
   params: Promise<{ id: string }>;
 }) {
+  const { user, profile } = await getCurrentProfile();
+  if (!user || !profile || profile.status !== "ativo" || profile.must_change_password || !isRhRole(profile.role)) redirect("/login");
   const { id } = await params;
   const { data, errorMessage } = await getContratoPadraoData(id);
 

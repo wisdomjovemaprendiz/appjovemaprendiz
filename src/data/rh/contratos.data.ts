@@ -1,3 +1,5 @@
+import { carregarAditivosAssinados } from "@/data/rh/vigencias-aditivos.data";
+import { vigenciaEfetiva } from "@/lib/rh/aditivos-calculos";
 import { getSupabaseAdminClient } from "@/lib/supabase/server";
 
 export type SelectOption = {
@@ -15,6 +17,8 @@ export type ContratoListItem = {
   company_name: string;
   data_inicio: string | null;
   data_fim: string | null;
+  data_fim_efetiva?: string | null;
+  numero_aditivo_efetivo?: number;
   horario: string | null;
   bolsa_auxilio: number | null;
   data_vencimento_seguro: string | null;
@@ -117,6 +121,7 @@ export async function getContratos(): Promise<{
   }
 
   const rows = (contracts ?? []) as Array<Record<string, unknown>>;
+  const aditivosResult = await carregarAditivosAssinados(supabase);
   const studentIds = Array.from(new Set(rows.map((item) => item.student_id).filter(Boolean))) as string[];
   const companyIds = Array.from(new Set(rows.map((item) => item.company_id).filter(Boolean))) as string[];
 
@@ -146,7 +151,9 @@ export async function getContratos(): Promise<{
   }
 
   return {
+    errorMessage: aditivosResult.error,
     data: rows.map((contract) => {
+      const vigencia = vigenciaEfetiva(String(contract.id), (contract.data_fim as string | null) ?? null, String(contract.status || "rascunho"), aditivosResult.data);
       const studentId = (contract.student_id as string | null) ?? null;
       const companyId = (contract.company_id as string | null) ?? null;
       const student = studentId ? studentsMap.get(studentId) : null;
@@ -161,6 +168,8 @@ export async function getContratos(): Promise<{
         company_name: getCompanyName(company),
         data_inicio: (contract.data_inicio as string | null) ?? null,
         data_fim: (contract.data_fim as string | null) ?? null,
+        data_fim_efetiva: vigencia.fim,
+        numero_aditivo_efetivo: vigencia.numero,
         horario: (contract.horario as string | null) ?? null,
         bolsa_auxilio: contract.bolsa_auxilio === null || contract.bolsa_auxilio === undefined ? null : Number(contract.bolsa_auxilio),
         data_vencimento_seguro: (contract.data_vencimento_seguro as string | null) ?? null,

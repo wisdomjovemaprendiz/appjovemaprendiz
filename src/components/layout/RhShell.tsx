@@ -87,6 +87,9 @@ export function RhShell({
   organizationName?: string | null;
 }) {
   const pathname = usePathname();
+  if (/^\/rh\/contratos\/(?:aditivos\/)?[^/]+\/pdf\/?$/.test(pathname || "")) {
+    return <>{children}</>;
+  }
 
   return (
     <div className="min-h-screen bg-slate-100 text-blue-950">

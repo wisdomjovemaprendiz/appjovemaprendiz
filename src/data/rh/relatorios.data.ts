@@ -1,3 +1,5 @@
+import { carregarAditivosAssinados } from "@/data/rh/vigencias-aditivos.data";
+import { vigenciaEfetiva } from "@/lib/rh/aditivos-calculos";
 import { getSupabaseAdminClient } from "@/lib/supabase/server";
 
 export type RelatorioRow = Record<string, unknown>;
@@ -158,7 +160,9 @@ export async function getRelatoriosData(): Promise<{
     safeSelect(supabase, "completion_reminders"),
   ]);
 
+  const aditivosResult = await carregarAditivosAssinados(supabase);
   const errors = [
+    aditivosResult.error,
     orgResult.error ? `rh_organization_settings: ${orgResult.error.message}` : null,
     companiesResult.error,
     studentsResult.error,
@@ -188,7 +192,10 @@ export async function getRelatoriosData(): Promise<{
       },
       companies: companiesResult.data,
       students: studentsResult.data,
-      contracts: contractsResult.data,
+      contracts: contractsResult.data.map(item=>{
+        const v=vigenciaEfetiva(String(item.id),getValue(item,["data_fim","fim","end_date"])||null,getValue(item,["status"],"rascunho"),aditivosResult.data);
+        return {...item,data_fim_efetiva:v.fim,numero_aditivo_efetivo:v.numero};
+      }),
       charges: chargesResult.data,
       documents: documentsResult.data,
       reminders: remindersResult.data,

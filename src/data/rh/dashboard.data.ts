@@ -1,3 +1,5 @@
+import { carregarAditivosAssinados } from "@/data/rh/vigencias-aditivos.data";
+import { vigenciaEfetiva, contratoVencido } from "@/lib/rh/aditivos-calculos";
 import { getSupabaseAdminClient } from "@/lib/supabase/server";
 
 export type DashboardAlert = {
@@ -130,7 +132,9 @@ export async function getDashboardData(): Promise<{
     supabase.from("vw_student_company_match").select("*").limit(500),
   ]);
 
+  const aditivosResult = await carregarAditivosAssinados(supabase);
   const errors = [
+    aditivosResult.error,
     companiesResult.error?.message,
     studentsResult.error?.message,
     contractsResult.error?.message,
@@ -143,7 +147,10 @@ export async function getDashboardData(): Promise<{
 
   const companies = (companiesResult.data ?? []) as Array<Record<string, unknown>>;
   const students = (studentsResult.data ?? []) as Array<Record<string, unknown>>;
-  const contracts = (contractsResult.data ?? []) as Array<Record<string, unknown>>;
+  const contracts: Array<Record<string, unknown>> = ((contractsResult.data ?? []) as Array<Record<string, unknown>>).map(item=>{
+    const v=vigenciaEfetiva(String(item.id),getString(item.data_fim)||null,getString(item.status),aditivosResult.data);
+    return {...item,data_fim_efetiva:v.fim,numero_aditivo_efetivo:v.numero};
+  });
   const charges = (chargesResult.data ?? []) as Array<Record<string, unknown>>;
   const documents = (documentsResult.data ?? []) as Array<Record<string, unknown>>;
   const reminders = (remindersResult.data ?? []) as Array<Record<string, unknown>>;
@@ -160,7 +167,7 @@ export async function getDashboardData(): Promise<{
 
   const expiredContracts = activeContracts.filter((item) => {
     const status = String(item.status || "").toLowerCase();
-    return status === "vencido" || isOverdue(getString(item.data_fim, null as unknown as string));
+    return contratoVencido(status,getString(item.data_fim_efetiva)||null,Boolean(item.numero_aditivo_efetivo));
   });
 
   const overdueCharges = charges.filter((item) => {
@@ -192,11 +199,11 @@ export async function getDashboardData(): Promise<{
     });
   }
 
-  for (const contract of activeContracts.filter((item) => isDueSoon(getString(item.data_fim, null as unknown as string), 30)).slice(0, 8)) {
+  for (const contract of activeContracts.filter((item) => !contratoVencido(getString(item.status),getString(item.data_fim_efetiva)||null,Boolean(item.numero_aditivo_efetivo)) && isDueSoon(getString(item.data_fim_efetiva)||null, 30)).slice(0, 8)) {
     alerts.push({
       id: `contrato-vencendo-${getString(contract.id)}`,
       title: "Contrato próximo do vencimento",
-      description: `Vencimento previsto para ${getString(contract.data_fim, "data não informada")}.`,
+      description: `Vencimento previsto para ${getString(contract.data_fim_efetiva, "data não informada")}.`,
       area: "contratos",
       level: "atencao",
       href: "/rh/contratos",

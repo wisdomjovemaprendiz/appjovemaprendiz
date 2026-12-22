@@ -90,7 +90,7 @@ export async function GET(request: Request) {
     });
   }
 
-  const buffer = Buffer.from(String(result.file.base64), "base64");
+  const buffer = Buffer.from(String(result.file.base64).replace(/^data:[^;]+;base64,/i, ""), "base64");
 
   return new NextResponse(buffer, {
     status: 200,

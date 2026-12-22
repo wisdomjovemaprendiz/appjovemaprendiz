@@ -1,5 +1,7 @@
 "use client";
 
+
+import { contratoVencido } from "@/lib/rh/aditivos-calculos";
 import type {
   RelatoriosData,
   RelatorioRow,
@@ -99,6 +101,14 @@ function getNumber(row: RelatorioRow | null | undefined, keys: string[], fallbac
   }
 
   return fallback;
+}
+
+function fimVigente(row: RelatorioRow) { return getValue(row,["data_fim_efetiva","data_fim","fim","end_date"]); }
+function statusContratoRelatorio(row: RelatorioRow) {
+  const status=getValue(row,["status"],"rascunho");
+  if(contratoVencido(status,fimVigente(row)||null,Boolean(getNumber(row,["numero_aditivo_efetivo"],0))))return "vencido";
+  if(getNumber(row,["numero_aditivo_efetivo"],0)>0&&status==="vencido")return "assinado";
+  return status;
 }
 
 function formatDate(value: string | null | undefined) {
@@ -911,7 +921,7 @@ export function RelatoriosWorkspace({ data }: { data: RelatoriosData }) {
     const estagiariosAtivos = data.students.filter((item) => getValue(item, ["status"], "ativo") === "ativo").length;
 
     const contratosVencidos = data.contracts.filter((item) =>
-      isOverdue(getValue(item, ["data_fim", "fim", "end_date"]), getValue(item, ["status"]))
+      statusContratoRelatorio(item) === "vencido"
     ).length;
 
     const financeiroAtrasado = data.charges.filter((item) => {
@@ -1013,18 +1023,18 @@ export function RelatoriosWorkspace({ data }: { data: RelatoriosData }) {
     return data.contracts.filter((row) => {
       if (!rowMatches(row, filters.search)) return false;
 
-      const status = getValue(row, ["status"], "rascunho");
+      const status = statusContratoRelatorio(row);
       const companyId = getValue(row, ["company_id"]);
       const studentId = getValue(row, ["student_id"]);
-      const fim = getValue(row, ["data_fim", "fim", "end_date"]);
+      const fim = fimVigente(row);
 
       if (filters.companyId && companyId !== filters.companyId) return false;
       if (filters.studentId && studentId !== filters.studentId) return false;
       if (filters.status && status !== filters.status) return false;
       if (!inDateRange(fim, filters.dateFrom, filters.dateTo)) return false;
 
-      if (filters.dateMode === "vencidos" && !isOverdue(fim, status)) return false;
-      if (filters.dateMode === "vencem_30" && !isNextDays(fim, 30)) return false;
+      if (filters.dateMode === "vencidos" && status !== "vencido") return false;
+      if (filters.dateMode === "vencem_30" && (["cancelado","encerrado","vencido"].includes(status) || !isNextDays(fim, 30))) return false;
       if (filters.dateMode === "sem_anexo") {
         const hasAttachment = Boolean(getValue(row, ["document_id", "documento_id", "arquivo_id", "drive_file_id"]));
 
@@ -1166,9 +1176,11 @@ export function RelatoriosWorkspace({ data }: { data: RelatoriosData }) {
         { label: "Estagiário", render: (row) => studentName(getValue(row, ["student_id"])), csv: (row) => studentName(getValue(row, ["student_id"])) },
         { label: "Empresa", render: (row) => companyName(getValue(row, ["company_id"])), csv: (row) => companyName(getValue(row, ["company_id"])) },
         { label: "Início", render: (row) => formatDate(getValue(row, ["data_inicio"])) || "Não informado", csv: (row) => formatDate(getValue(row, ["data_inicio"])) },
-        { label: "Fim", render: (row) => formatDate(getValue(row, ["data_fim"])) || "Não informado", csv: (row) => formatDate(getValue(row, ["data_fim"])) },
+        { label: "Fim original", render: (row) => formatDate(getValue(row, ["data_fim","fim","end_date"])) || "Não informado", csv: (row) => formatDate(getValue(row, ["data_fim","fim","end_date"])) },
+        { label: "Fim vigente", render: (row) => <div>{formatDate(fimVigente(row)) || "Não informado"}{getNumber(row,["numero_aditivo_efetivo"],0)>0&&<p className="text-xs font-bold text-green-700">{getNumber(row,["numero_aditivo_efetivo"],0)}º aditivo assinado</p>}</div>, csv: (row) => formatDate(fimVigente(row)) },
+        { label: "Aditivo", render: (row) => getNumber(row,["numero_aditivo_efetivo"],0)||"—", csv: (row) => getNumber(row,["numero_aditivo_efetivo"],0)||"" },
         { label: "Bolsa", render: (row) => formatMoney(getValue(row, ["bolsa_auxilio", "valor_bolsa"])), csv: (row) => formatMoney(getValue(row, ["bolsa_auxilio", "valor_bolsa"])) },
-        { label: "Status", render: (row) => statusPill(getValue(row, ["status"], "rascunho")), csv: (row) => getValue(row, ["status"], "rascunho") },
+        { label: "Status", render: (row) => statusPill(statusContratoRelatorio(row)), csv: (row) => statusContratoRelatorio(row) },
       ];
     }
 
