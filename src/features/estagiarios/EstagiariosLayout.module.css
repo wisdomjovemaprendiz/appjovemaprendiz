@@ -42,7 +42,7 @@
   }
 }
 
-@container (min-width: 850px) {
+@container (min-width: 950px) {
   .listHeader,
   .studentGrid {
     display: grid;
@@ -51,7 +51,7 @@
       minmax(0, 1.15fr)
       minmax(0, 0.7fr)
       minmax(0, 1.15fr)
-      82px;
+      164px;
     gap: 14px;
     align-items: center;
   }

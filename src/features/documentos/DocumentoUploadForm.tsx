@@ -4,17 +4,7 @@ import type { DocumentoOptions } from "@/data/rh/documentos.data";
 import { FileText, FileUp, Loader2, UploadCloud, X } from "lucide-react";
 import { ChangeEvent, FormEvent, useMemo, useState } from "react";
 
-const categories = [
-  { value: "documentos_pessoais", label: "Documentos pessoais" },
-  { value: "comprovante_residencia", label: "Comprovante de residência" },
-  { value: "declaracao_escolar", label: "Declaração escolar" },
-  { value: "cartao_cnpj", label: "Cartão CNPJ" },
-  { value: "contrato_social", label: "Contrato social" },
-  { value: "contrato_assinado", label: "Contrato assinado" },
-  { value: "apolice_seguro", label: "Apólice/seguro" },
-  { value: "financeiro", label: "Financeiro" },
-  { value: "outros", label: "Outros" },
-];
+import { DocumentoCategoryField } from "@/features/documentos/DocumentoCategoryField";
 
 function formatFileSize(size: number) {
   if (size < 1024 * 1024) {
@@ -28,6 +18,7 @@ export function DocumentoUploadForm({ options }: { options: DocumentoOptions }) 
   const [entityType, setEntityType] = useState("estagiario");
   const [files, setFiles] = useState<File[]>([]);
   const [inputKey, setInputKey] = useState(0);
+  const [categoryVersion, setCategoryVersion] = useState(0);
   const [isUploading, setIsUploading] = useState(false);
   const [resultado, setResultado] = useState<{ ok: boolean; message: string } | null>(null);
 
@@ -85,6 +76,7 @@ export function DocumentoUploadForm({ options }: { options: DocumentoOptions }) 
 
       if (data.ok) {
         form.reset();
+        setCategoryVersion((current) => current + 1);
         setEntityType("estagiario");
         clearFiles();
         window.location.reload();
@@ -165,20 +157,9 @@ export function DocumentoUploadForm({ options }: { options: DocumentoOptions }) 
           </select>
         </label>
 
-        <label className="grid gap-2 lg:col-span-2">
-          <span className="text-sm font-black text-blue-950">Categoria</span>
-          <select
-            name="category"
-            defaultValue="documentos_pessoais"
-            className="h-12 rounded-xl border border-slate-200 bg-white px-4 text-sm font-bold outline-none focus:border-blue-500"
-          >
-            {categories.map((item) => (
-              <option key={item.value} value={item.value}>
-                {item.label}
-              </option>
-            ))}
-          </select>
-        </label>
+        <div className="lg:col-span-2">
+          <DocumentoCategoryField key={entityType + categoryVersion} entityType={entityType} disabled={isUploading} />
+        </div>
 
         <div className="lg:col-span-2">
           <span className="mb-2 block text-sm font-black text-blue-950">

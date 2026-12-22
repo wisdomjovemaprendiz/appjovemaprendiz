@@ -5,6 +5,7 @@ export type DocumentoListItem = {
   entity_type: string | null;
   entity_id: string | null;
   category: string | null;
+  category_label?: string | null;
   file_name: string | null;
   original_name: string | null;
   mime_type: string | null;
@@ -116,7 +117,7 @@ export async function getDocumentos(): Promise<{
   const { data: documentos, error } = await supabase
     .from("documents")
     .select(
-      "id, entity_type, entity_id, category, file_name, original_name, mime_type, file_size, storage_provider, drive_file_id, drive_folder_id, drive_web_view_link, drive_web_content_link, status, version, created_at"
+      "id, entity_type, entity_id, category, file_name, original_name, mime_type, file_size, storage_provider, drive_file_id, drive_folder_id, drive_web_view_link, drive_web_content_link, status, version, created_at, metadata"
     )
     .order("created_at", { ascending: false })
     .limit(100);
@@ -202,9 +203,11 @@ export async function getDocumentos(): Promise<{
         entityName = contractMap.get(item.entity_id) || "Contrato não localizado";
       }
 
+      const { metadata, ...documento } = item;
       return {
-        ...item,
+        ...documento,
         entity_name: entityName,
+        category_label: typeof metadata?.category_label === "string" ? metadata.category_label : null,
       };
     }) as DocumentoListItem[],
   };

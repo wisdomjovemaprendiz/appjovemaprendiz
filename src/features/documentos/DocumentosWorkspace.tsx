@@ -124,7 +124,7 @@ function DocumentosTable({
 
             <div className="min-w-0">
               <p className="truncate text-sm font-bold text-slate-700">
-                {humanize(documento.category)}
+                {documento.category_label || humanize(documento.category)}
               </p>
               <div className="mt-1">
                 <StatusPill tone={documento.status === "ativo" ? "ok" : "muted"}>
@@ -217,6 +217,7 @@ export function DocumentosWorkspace({
         documento.original_name,
         documento.file_name,
         documento.category,
+        documento.category_label,
         documento.mime_type,
         documento.entity_type,
         documento.entity_name,

@@ -3,17 +3,7 @@
 import { FileText, FileUp, Loader2, UploadCloud, X } from "lucide-react";
 import { ChangeEvent, FormEvent, useState } from "react";
 
-const categories = [
-  { value: "documentos_pessoais", label: "Documentos pessoais" },
-  { value: "comprovante_residencia", label: "Comprovante de residência" },
-  { value: "declaracao_escolar", label: "Declaração escolar" },
-  { value: "cartao_cnpj", label: "Cartão CNPJ" },
-  { value: "contrato_social", label: "Contrato social" },
-  { value: "contrato_assinado", label: "Contrato assinado" },
-  { value: "apolice_seguro", label: "Apólice/seguro" },
-  { value: "financeiro", label: "Financeiro" },
-  { value: "outros", label: "Outros" },
-];
+import { DocumentoCategoryField } from "@/features/documentos/DocumentoCategoryField";
 
 function formatFileSize(size: number) {
   if (size < 1024 * 1024) {
@@ -29,15 +19,20 @@ export function EmbeddedDocumentoUploadForm({
   title,
   description,
   defaultCategory = "documentos_pessoais",
+  onUploadingChange,
+  compact = false,
 }: {
   entityType: "empresa" | "estagiario" | "contrato" | "geral";
   entityId?: string | null;
   title: string;
   description?: string;
   defaultCategory?: string;
+  onUploadingChange?: (uploading: boolean) => void;
+  compact?: boolean;
 }) {
   const [files, setFiles] = useState<File[]>([]);
   const [inputKey, setInputKey] = useState(0);
+  const [categoryVersion, setCategoryVersion] = useState(0);
   const [isUploading, setIsUploading] = useState(false);
   const [resultado, setResultado] = useState<{ ok: boolean; message: string } | null>(null);
 
@@ -81,6 +76,7 @@ export function EmbeddedDocumentoUploadForm({
     }
 
     setIsUploading(true);
+    onUploadingChange?.(true);
     setResultado(null);
 
     try {
@@ -98,6 +94,7 @@ export function EmbeddedDocumentoUploadForm({
 
       if (data.ok) {
         form.reset();
+        setCategoryVersion((current) => current + 1);
         clearFiles();
       }
     } catch (error) {
@@ -110,15 +107,16 @@ export function EmbeddedDocumentoUploadForm({
       });
     } finally {
       setIsUploading(false);
+      onUploadingChange?.(false);
     }
   }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-5 rounded-3xl bg-white p-7 shadow-sm">
+    <form onSubmit={handleSubmit} className={compact ? "space-y-5" : "space-y-5 rounded-3xl bg-white p-7 shadow-sm"}>
       <input type="hidden" name="entity_type" value={entityType} />
       <input type="hidden" name="entity_id" value={entityId ?? ""} />
 
-      <div className="flex items-center gap-3">
+      {!compact && <div className="flex items-center gap-3">
         <div className="rounded-2xl bg-blue-50 p-3">
           <UploadCloud className="h-7 w-7 text-blue-700" />
         </div>
@@ -130,7 +128,7 @@ export function EmbeddedDocumentoUploadForm({
             </p>
           ) : null}
         </div>
-      </div>
+      </div>}
 
       {!isEnabled ? (
         <div className="rounded-2xl border border-yellow-100 bg-yellow-50 p-4 text-sm font-black text-yellow-800">
@@ -151,21 +149,7 @@ export function EmbeddedDocumentoUploadForm({
       ) : null}
 
       <div className="grid gap-5">
-        <label className="grid gap-2">
-          <span className="text-sm font-black text-blue-950">Categoria</span>
-          <select
-            name="category"
-            defaultValue={defaultCategory}
-            disabled={!isEnabled}
-            className="h-12 rounded-xl border border-slate-200 bg-white px-4 text-sm font-bold outline-none focus:border-blue-500 disabled:bg-slate-50 disabled:text-slate-400"
-          >
-            {categories.map((item) => (
-              <option key={item.value} value={item.value}>
-                {item.label}
-              </option>
-            ))}
-          </select>
-        </label>
+        <DocumentoCategoryField key={entityType + categoryVersion} entityType={entityType} defaultCategory={defaultCategory} disabled={!isEnabled || isUploading} />
 
         <div>
           <span className="mb-2 block text-sm font-black text-blue-950">

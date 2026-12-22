@@ -1,6 +1,8 @@
 import { registrarAuditoria } from "@/lib/audit/server";
+import { getRhRequestContext, uuidPattern } from "@/lib/rh/acesso-rh";
+import { categoryConfig, newStudentCategory } from "@/lib/rh/documento-categorias";
 import { NextResponse } from "next/server";
-import { getSupabaseAdminClient } from "@/lib/supabase/server";
+import type { getSupabaseAdminClient } from "@/lib/supabase/server";
 import {
   isAppsScriptDriveConfigured,
   uploadDocumentToAppsScriptDrive,
@@ -22,54 +24,6 @@ const entityTypeLabels: Record<string, string> = {
   estagiario: "ESTAGIARIOS",
   contrato: "CONTRATOS",
   geral: "GERAL",
-};
-
-const categoryConfig: Record<string, { label: string; folder: string; code: string }> = {
-  documentos_pessoais: {
-    label: "Documentos pessoais",
-    folder: "01_DOCUMENTOS_PESSOAIS",
-    code: "DOC-PESSOAIS",
-  },
-  comprovante_residencia: {
-    label: "Comprovante de residência",
-    folder: "02_COMPROVANTE_RESIDENCIA",
-    code: "COMPROVANTE-RESIDENCIA",
-  },
-  declaracao_escolar: {
-    label: "Declaração escolar",
-    folder: "03_DECLARACAO_ESCOLAR",
-    code: "DECLARACAO-ESCOLAR",
-  },
-  cartao_cnpj: {
-    label: "Cartão CNPJ",
-    folder: "01_CARTAO_CNPJ",
-    code: "CARTAO-CNPJ",
-  },
-  contrato_social: {
-    label: "Contrato social",
-    folder: "02_CONTRATO_SOCIAL",
-    code: "CONTRATO-SOCIAL",
-  },
-  contrato_assinado: {
-    label: "Contrato assinado",
-    folder: "04_CONTRATOS_ASSINADOS",
-    code: "CONTRATO-ASSINADO",
-  },
-  apolice_seguro: {
-    label: "Apólice/seguro",
-    folder: "05_APOLICE_SEGURO",
-    code: "APOLICE-SEGURO",
-  },
-  financeiro: {
-    label: "Financeiro",
-    folder: "06_FINANCEIRO",
-    code: "FINANCEIRO",
-  },
-  outros: {
-    label: "Outros",
-    folder: "99_OUTROS",
-    code: "OUTROS",
-  },
 };
 
 function onlyDigits(value: string | null | undefined) {
@@ -204,17 +158,9 @@ async function resolveEntityInfo({
 
 export async function POST(request: Request) {
   try {
-    const supabase = getSupabaseAdminClient();
-
-    if (!supabase) {
-      return NextResponse.json(
-        {
-          ok: false,
-          message: "Supabase ainda não configurado.",
-        },
-        { status: 500 }
-      );
-    }
+    const ctx = await getRhRequestContext();
+    if (!ctx) return NextResponse.json({ ok: false, message: "Acesso restrito ao RH." }, { status: 403 });
+    const { supabase } = ctx;
 
     if (!isAppsScriptDriveConfigured()) {
       return NextResponse.json(
@@ -230,12 +176,12 @@ export async function POST(request: Request) {
 
     const entityType = String(formData.get("entity_type") ?? "");
     const entityId = String(formData.get("entity_id") ?? "");
-    const category = String(formData.get("category") ?? "outros");
+    let category = String(formData.get("category") ?? "outros");
     const files = formData
       .getAll("files")
       .filter((item): item is File => item instanceof File);
 
-    if (!entityType) {
+    if (!Object.prototype.hasOwnProperty.call(entityTypeLabels, entityType)) {
       return NextResponse.json(
         {
           ok: false,
@@ -245,7 +191,7 @@ export async function POST(request: Request) {
       );
     }
 
-    if (entityType !== "geral" && !entityId) {
+    if (entityType !== "geral" && !uuidPattern.test(entityId)) {
       return NextResponse.json(
         {
           ok: false,
@@ -265,7 +211,41 @@ export async function POST(request: Request) {
       );
     }
 
-    const categoryInfo = categoryConfig[category] || categoryConfig.outros;
+    for (const file of files) {
+      if (!allowedMimeTypes.has(file.type) || file.size === 0 || file.size > maxFileSize) {
+        return NextResponse.json({ ok: false, message: `Arquivo inválido: ${file.name}. Use PDF, JPEG ou PNG de até 8 MB.` }, { status: 400 });
+      }
+    }
+    if (entityType === "estagiario") {
+      const { data, error } = await supabase.from("students").select("id").eq("id", entityId).maybeSingle();
+      if (error) throw error;
+      if (!data) return NextResponse.json({ ok: false, message: "Estagiário não localizado." }, { status: 404 });
+    }
+    let categoryInfo = Object.prototype.hasOwnProperty.call(categoryConfig, category) ? categoryConfig[category] : undefined;
+    if (category === "__nova__" && entityType === "estagiario") {
+      let requested;
+      try { requested = newStudentCategory(String(formData.get("new_category") ?? "")); }
+      catch (error) { return NextResponse.json({ ok: false, message: error instanceof Error ? error.message : "Categoria inválida." }, { status: 400 }); }
+      category = requested.key;
+      if (requested.standard) categoryInfo = categoryConfig[category];
+      else {
+        const { data: inserted, error } = await supabase.from("student_document_categories").upsert({
+          key: requested.key, label: requested.label, folder: requested.folder, code: requested.code, created_by: ctx.user.id,
+        }, { onConflict: "key", ignoreDuplicates: true }).select("key").maybeSingle();
+        if (error) throw error;
+        if (inserted) await registrarAuditoria(supabase, {
+          acao: "criou_categoria_documento_estagiario", tabela: "student_document_categories",
+          entity_type: "estagiario", entity_id: entityId, valor_novo: requested, motivo: "Nova categoria cadastrada no upload.",
+        });
+      }
+    }
+    if (!categoryInfo && entityType === "estagiario" && /^extra_[a-z0-9_]+$/.test(category)) {
+      const { data, error } = await supabase.from("student_document_categories")
+        .select("label,folder,code").eq("key", category).maybeSingle();
+      if (error) throw error;
+      if (data) categoryInfo = { label: data.label, folder: data.folder, code: data.code };
+    }
+    if (!categoryInfo) return NextResponse.json({ ok: false, message: "Categoria inválida. Atualize as opções do formulário." }, { status: 400 });
     const entityInfo = await resolveEntityInfo({
       supabase,
       entityType,
@@ -327,7 +307,8 @@ export async function POST(request: Request) {
 
       const payload = {
         entity_type: entityType,
-        entity_id: entityId || null,
+        entity_id: entityType === "geral" ? null : entityId || null,
+        enviado_por: ctx.user.id,
         category,
         file_name: uploaded.file?.name || finalFileName,
         original_name: file.name,

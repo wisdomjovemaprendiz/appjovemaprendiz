@@ -1,6 +1,8 @@
 "use client";
 
 import { Modal } from "@/components/ui/Modal";
+import { HistoricoEstagiarioModal } from "@/features/estagiarios/HistoricoEstagiarioModal";
+import { EmbeddedDocumentoUploadForm } from "@/features/documentos/EmbeddedDocumentoUploadForm";
 import styles from "./EstagiariosLayout.module.css";
 import {
   normalizarFiltro,
@@ -18,6 +20,8 @@ import {
   Building2,
   CheckCircle2,
   Edit,
+  FileUp,
+  FileText,
   HelpCircle,
   Loader2,
   Plus,
@@ -341,6 +345,9 @@ export function EstagiariosWorkspace({
   const [novoOpen, setNovoOpen] = useState(false);
   const [ajudaOpen, setAjudaOpen] = useState(false);
   const [selected, setSelected] = useState<EstagiarioItem | null>(null);
+  const [historico, setHistorico] = useState<EstagiarioItem | null>(null);
+  const [documentos, setDocumentos] = useState<EstagiarioItem | null>(null);
+  const [documentosUploading, setDocumentosUploading] = useState(false);
   const [search, setSearch] = useState("");
 
   const [filtrosOpen, setFiltrosOpen] = useState(false);
@@ -905,6 +912,10 @@ export function EstagiariosWorkspace({
                         <Edit className="h-4 w-4" style={{ color: "#ffffff", stroke: "#ffffff" }} />
                       </IconButton>
 
+                      <IconButton title="Registros e observações" onClick={() => setHistorico(estagiario)}
+                        className="border border-blue-100 bg-blue-50 text-blue-800 hover:bg-blue-100"><FileText className="h-4 w-4" /></IconButton>
+                      <IconButton title="Enviar documentos" onClick={() => setDocumentos(estagiario)}
+                        className="border border-blue-100 bg-white text-blue-700 hover:bg-blue-50"><FileUp className="h-4 w-4" /></IconButton>
                       {isActive ? (
                         <IconButton
                           title="Inativar estagiário"
@@ -1132,7 +1143,9 @@ export function EstagiariosWorkspace({
                 </div>
               </div>
 
-              <div className="flex gap-2">
+              <div className="flex flex-wrap gap-2">
+                <button type="button" onClick={() => { setHistorico(selected); setSelected(null); }} className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-blue-100 bg-white px-4 text-sm font-bold text-blue-800 hover:bg-blue-50"><FileText className="h-4 w-4"/> Registros e observações</button>
+                <button type="button" onClick={() => { setDocumentos(selected); setSelected(null); }} className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-blue-100 bg-white px-4 text-sm font-bold text-blue-800 hover:bg-blue-50"><FileUp className="h-4 w-4"/> Enviar documentos</button>
                 <Link
                   href={`/rh/estagiarios/${selected.id}/editar`}
                   className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-blue-700 px-4 text-sm font-black text-white hover:bg-blue-800"
@@ -1207,6 +1220,10 @@ export function EstagiariosWorkspace({
         ) : null}
       </Modal>
 
+      {historico && <HistoricoEstagiarioModal key={historico.id} student={historico} onClose={() => setHistorico(null)} />}
+      <Modal open={Boolean(documentos)} onClose={() => { if (!documentosUploading) setDocumentos(null); }} title="Enviar documentos" description={documentos ? getNomeEstagiario(documentos) : undefined} size="lg">
+        {documentos && <EmbeddedDocumentoUploadForm key={documentos.id} entityType="estagiario" entityId={documentos.id} compact onUploadingChange={setDocumentosUploading} title="Documentos do estagiário" description="Selecione a categoria e envie os arquivos para a pasta vinculada." />}
+      </Modal>
       <Modal
         open={ajudaOpen}
         onClose={() => setAjudaOpen(false)}
